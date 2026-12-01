@@ -42,3 +42,16 @@ class BuildOptions:
 def selected_categories(opts: BuildOptions) -> list[Category]:
     """The categories this build covers, in registry order."""
     return [cat for key, cat in CATEGORIES.items() if key in opts.filters.categories]
+
+
+def is_full_build(opts: BuildOptions) -> bool:
+    """True when every category is built, the only case that rebuilds atlas and preview."""
+    return opts.filters.categories == frozenset(CATEGORIES)
+
+
+def makes_atlas(opts: BuildOptions) -> bool:
+    return opts.writes_files and opts.write_atlas
+
+
+def makes_preview(opts: BuildOptions) -> bool:
+    return opts.writes_files and opts.preview

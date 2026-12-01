@@ -14,7 +14,13 @@ from engine.palette import recolor
 from engine.quality import validate_atlas_size, validate_sprite_size
 from engine.sprite import Asset, DirectionalSprite, SpriteSheet, StaticSprite
 from pipeline.look import look_fn
-from pipeline.options import BuildOptions, Filters, selected_categories
+from pipeline.options import (
+    BuildOptions,
+    Filters,
+    makes_atlas,
+    makes_preview,
+    selected_categories,
+)
 from pipeline.ownership import is_ours, write_marker
 from pipeline.preview import contact_sheet
 from pipeline.save import save_directional, save_sheet, save_static
@@ -286,8 +292,8 @@ def run_build(opts: BuildOptions) -> BuildResult:
         for cat in selected:
             build_category(cat, opts, result)
         _warn_unmatched_names(opts, result)
-        if opts.writes_files and opts.write_atlas:
+        if makes_atlas(opts):
             _guarded(opts, result, "texture atlas", build_atlas, opts, result)
-        if opts.writes_files and opts.preview:
+        if makes_preview(opts):
             _guarded(opts, result, "contact sheet", build_preview, opts, result)
     return result

@@ -8,7 +8,15 @@ from engine.quality import PROFILES, get_profile
 from pipeline.build import BuildResult, run_build
 from pipeline.listing import count_assets, list_assets, show_info
 from pipeline.look import LOOKS
-from pipeline.options import DEFAULT_SCALES, BuildOptions, Filters, selected_categories
+from pipeline.options import (
+    DEFAULT_SCALES,
+    BuildOptions,
+    Filters,
+    is_full_build,
+    makes_atlas,
+    makes_preview,
+    selected_categories,
+)
 from pipeline.ownership import clean_output, clean_refusal
 from sprites.registry import CATEGORIES
 
@@ -21,7 +29,8 @@ def scales_arg(value: str) -> tuple[int, ...]:
     try:
         scales = {int(s) for s in value.split(",")}
     except ValueError:
-        raise argparse.ArgumentTypeError(f"'{value}' is not a list of whole numbers like 1,2,4")
+        raise argparse.ArgumentTypeError(
+            f"'{value}' is not a list of whole numbers like 1,2,4") from None
     if min(scales) < 1:
         raise argparse.ArgumentTypeError("scale factors must be 1 or more")
     return tuple(sorted(scales))
@@ -32,7 +41,7 @@ def positive_int(value: str) -> int:
     try:
         number = int(value)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"'{value}' is not a whole number")
+        raise argparse.ArgumentTypeError(f"'{value}' is not a whole number") from None
     if number < 1:
         raise argparse.ArgumentTypeError("must be 1 or more")
     return number
@@ -51,7 +60,7 @@ def finite_float(value: str) -> float:
     try:
         number = float(value)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"'{value}' is not a number")
+        raise argparse.ArgumentTypeError(f"'{value}' is not a number") from None
     if not math.isfinite(number):
         raise argparse.ArgumentTypeError("must be a finite number")
     return number
@@ -175,7 +184,7 @@ def _unknown_categories(args: argparse.Namespace) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.clean and (args.types or args.exclude or args.grep):
+    if args.clean and (args.types or args.exclude or args.grep is not None):
         parser.error("--clean cannot be combined with --types, --exclude or --grep: it removes "
                      "whole category folders. Drop the filter, or delete files by hand")
     if args.count:
@@ -200,9 +209,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"  Cleaning {opts.output_dir}...")
         try:
-            full_build = opts.filters.categories == frozenset(CATEGORIES)
+            full = is_full_build(opts)
             clean_output(opts.output_dir, selected_categories(opts),
-                         atlas=opts.write_atlas and full_build, preview=opts.preview and full_build)
+                         atlas=makes_atlas(opts) and full, preview=makes_preview(opts) and full)
         except OSError as error:
             print(f"ERROR: could not clean {opts.output_dir}: {error}")
             return 1

@@ -112,7 +112,8 @@ def _with_context(error: OSError, removed: list[str], partial: str) -> OSError:
     context = f"already removed: {', '.join(removed) or 'nothing'}; partly removed: {partial}"
     if error.errno is None:
         return OSError(f"{error}; {context}")
-    return error.__class__(error.errno, f"{error.strerror}; {context}", error.filename)
+    reason = error.strerror or os.strerror(error.errno)
+    return error.__class__(error.errno, f"{reason}; {context}")
 
 
 def clean_output(output_dir: str, categories: Iterable[Category] | None = None,

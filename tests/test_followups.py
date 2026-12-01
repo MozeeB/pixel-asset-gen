@@ -395,3 +395,71 @@ def test_guide_explains_what_to_do_when_baselines_fail_after_a_pillow_upgrade():
     assert "Pillow" in (ROOT / "GUIDE.md").read_text()
 
     assert ownership.OUTPUT_MARKER == ".pixel-asset-gen"
+
+
+# Low: the error line has no stray repr and keeps the useful text
+@pytest.mark.parametrize("error", [PermissionError(13, "Permission denied", Path("/x/ui")),
+                                   PermissionError(13, None, Path("/x/ui")),
+                                   FileNotFoundError(2, "No such file", "/x/ui"),
+                                   OSError("plain message")])
+def test_error_context_is_readable_without_path_reprs(error):
+    wrapped = ownership._with_context(error, ["atlas", "items"], "ui")
+    text = str(wrapped)
+    assert "PosixPath" not in text and "None" not in text
+    assert "already removed: atlas, items" in text and "partly removed: ui" in text
+    assert type(wrapped) is type(error) or type(error) is OSError
+    if error.errno is not None:
+        assert wrapped.errno == error.errno
+
+
+def test_a_missing_strerror_is_filled_in_from_the_errno():
+    wrapped = ownership._with_context(PermissionError(13, None), [], "ui")
+    assert "Permission denied" in str(wrapped)
+
+
+# Low: an empty --grep cannot slip past the --clean filter check
+def test_clean_with_an_empty_grep_is_still_refused(tmp_path, capsys):
+    target = tmp_path / "o"
+    _build(target, "--only", "ui")
+    with pytest.raises(SystemExit) as exc:
+        main(["--only", "ui", "--grep", "", "--clean", "--output", str(target)])
+    assert exc.value.code == 2 and "--clean cannot be combined" in capsys.readouterr().err
+    assert (target / "ui" / "heart_full.png").exists()
+
+
+# Low: the preview half of the full-build rule is pinned (a stale file must survive)
+def test_a_partial_clean_keeps_every_file_in_atlas_and_preview(tmp_path):
+    target = tmp_path / "o"
+    assert main(["--only", "ui", "--preview", "--output", str(target)]) == 0
+    (target / "preview" / "stale.txt").write_text("old")
+    (target / "atlas" / "stale.txt").write_text("old")
+    assert main(["--only", "player", "--clean", "--preview", "--output", str(target)]) == 0
+    assert (target / "preview" / "stale.txt").exists()
+    assert (target / "atlas" / "stale.txt").exists()
+
+
+# Low: one place decides which extras a build makes
+def test_one_place_decides_whether_a_build_makes_the_atlas_preview_and_is_full(tmp_path):
+    from pipeline import options
+    everything = frozenset(CATEGORIES)
+    full = BuildOptions(str(tmp_path), Filters(everything), preview=True)
+    part = BuildOptions(str(tmp_path), Filters(frozenset({"ui"})), preview=True)
+    dry = BuildOptions(str(tmp_path), Filters(everything), preview=True, dry_run=True)
+    no_atlas = BuildOptions(str(tmp_path), Filters(everything), write_atlas=False)
+    assert options.is_full_build(full) and not options.is_full_build(part)
+    assert options.makes_atlas(full) and not options.makes_atlas(no_atlas)
+    assert options.makes_preview(full) and not options.makes_preview(no_atlas)
+    assert not options.makes_atlas(dry) and not options.makes_preview(dry)
+    for module in ("cli", "build"):
+        text = (ROOT / "pipeline" / f"{module}.py").read_text()
+        assert "opts.write_atlas and" not in text and "opts.preview and" not in text
+
+
+# Low: argparse messages are not chained to the ValueError that caused them
+@pytest.mark.parametrize("fn,bad", [(cli.scales_arg, "a"), (cli.positive_int, "x"),
+                                    (cli.finite_float, "abc")])
+def test_type_function_errors_are_not_chained(fn, bad):
+    import argparse
+    with pytest.raises(argparse.ArgumentTypeError) as exc:
+        fn(bad)
+    assert exc.value.__suppress_context__ is True
