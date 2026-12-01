@@ -10,10 +10,10 @@ Command line options: README.md. Architecture and how to extend: GUIDE.md.
 engine/     drawing, sprite classes, palette, noise, look (vivid), metadata, atlas, quality, scaling
 sprites/    one module or package per category, each with generate_all()
             registry.py lists every category (the only place to register one)
-pipeline/   build, save, godot, preview, look (which steps per asset), listing, cli, options
+pipeline/   build, save, godot, preview, look (which steps per asset), listing, ownership (marker and --clean), cli, options
 tests/      pytest; baseline_hashes.json guards the exact pixels
 godot-sample/  Godot 4.6 demo that loads the generated .tres files
-generate_assets.py  entry point (checks Python version, calls pipeline.cli.main)
+generate_assets.py  entry point (calls pipeline.cli.main; importing the pipeline package checks the Python version)
 ```
 
 Imports go one way: `engine` <- `sprites` <- `pipeline`. Never import upward.

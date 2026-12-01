@@ -38,7 +38,7 @@ def test_dry_run_writes_nothing(tmp_path):
     result = run("--only", "objects", "--godot", "--preview", "--dry-run", "--output", str(out))
     assert result.returncode == 0, result.stderr
     assert "[DRY]" in result.stdout
-    assert not out.exists() or not any(out.rglob("*.*"))
+    assert not out.exists()
 
 
 def test_unknown_category_exits_nonzero():

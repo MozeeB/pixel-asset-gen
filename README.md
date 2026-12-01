@@ -55,7 +55,7 @@ python generate_assets.py --look vivid --preview           # vivid look plus a c
 | `--hue-shift DEG` | Rotate every color by this many degrees |
 | `--list`, `--count`, `--info NAME` | Inspect assets |
 | `--dry-run`, `--validate-only` | Check without writing files |
-| `--clean` | Delete the generated folders first. Only works in a folder this tool created (see GUIDE.md); other files stay |
+| `--clean` | First delete the generated folders of the categories being built (plus `atlas` and `preview` after a full build). Only in a folder this tool created (see GUIDE.md), other files stay; it cannot be combined with `--types`, `--exclude` or `--grep` |
 | `-v` | Show every scale variant in the log |
 
 ## Categories

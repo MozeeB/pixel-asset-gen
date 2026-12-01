@@ -16,13 +16,19 @@ def _durations(sheet: SpriteSheet) -> list[float]:
     return [1.0] * sheet.frame_count
 
 
+def _quote(text: str) -> str:
+    """Escape a string for use between double quotes in a .tres file."""
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    return escaped.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+
+
 def sprite_frames_tres(sheet: SpriteSheet, res_path: str) -> str:
     """Return the text of a Godot SpriteFrames resource for a horizontal strip sheet."""
     w, h = sheet.frame_width, sheet.frame_height
     lines = [
         f'[gd_resource type="SpriteFrames" load_steps={sheet.frame_count + 2} format=3]',
         "",
-        f'[ext_resource type="Texture2D" path="{res_path}" id="1_sheet"]',
+        f'[ext_resource type="Texture2D" path="{_quote(res_path)}" id="1_sheet"]',
         "",
     ]
     for i in range(sheet.frame_count):

@@ -1,7 +1,6 @@
 """Generate, filter, recolor and save every selected asset."""
 import math
 import os
-import shutil
 import traceback
 from collections.abc import Callable, Set
 from dataclasses import dataclass, field
@@ -15,14 +14,13 @@ from engine.palette import recolor
 from engine.quality import validate_atlas_size, validate_sprite_size
 from engine.sprite import Asset, DirectionalSprite, SpriteSheet, StaticSprite
 from pipeline.look import look_fn
-from pipeline.options import BuildOptions, Filters
+from pipeline.options import BuildOptions, Filters, selected_categories
+from pipeline.ownership import is_ours, write_marker
 from pipeline.preview import contact_sheet
 from pipeline.save import save_directional, save_sheet, save_static
-from sprites.registry import CATEGORIES, Category
+from sprites.registry import Category
 
 ATLAS_MAX_SPRITE = 20
-OUTPUT_MARKER = ".pixel-asset-gen"
-IGNORED_ENTRIES = {".DS_Store"}  # never counts as someone's files
 TILESET_SKIP = ("autotile", "tileset", "water", "lava")
 DEFAULT_ATLAS_SIZE = 512
 
@@ -36,6 +34,7 @@ class BuildResult:
     files: int = 0
     errors: list[str] = field(default_factory=list)
     seen_names: set[str] = field(default_factory=set)
+    generation_failed: bool = False
 
 
 def asset_name(asset: Asset) -> str:
@@ -88,41 +87,14 @@ def apply_look(asset: Asset, style: str, category: str) -> Asset:
     return map_images(asset, fn)
 
 
-def owned_entries() -> set[str]:
-    """Top-level names this tool writes into an output folder."""
-    names = {"atlas", "preview", OUTPUT_MARKER}
-    for cat in CATEGORIES.values():
-        names.update(folder.split("/")[0] for folder in cat.all_dirs())
-    return names
-
-
-def clean_output(output_dir: str) -> None:
-    """Delete the generated folders, in a fixed order. The marker and other files stay."""
-    for name in sorted(owned_entries() - {OUTPUT_MARKER}):
-        path = os.path.join(output_dir, name)
-        if os.path.isdir(path) and not os.path.islink(path):
-            shutil.rmtree(path)
-        elif os.path.lexists(path):
-            os.remove(path)
-
-
-def _is_fresh(output_dir: str) -> bool:
-    """True when the folder is missing, empty, or already ours (so it is safe to mark)."""
-    if not os.path.isdir(output_dir):
-        return True
-    entries = set(os.listdir(output_dir)) - IGNORED_ENTRIES
-    return not entries or OUTPUT_MARKER in entries
-
-
 def create_dirs(categories: list[Category], output_dir: str, preview: bool = False) -> None:
-    fresh = _is_fresh(output_dir)
+    fresh = is_ours(output_dir)
     folders = ["atlas", *(["preview"] if preview else [])]
     for cat in categories:
         folders.extend(cat.all_dirs())
     os.makedirs(output_dir, exist_ok=True)
     if fresh:  # mark first, and never a folder that already held someone else's files
-        with open(os.path.join(output_dir, OUTPUT_MARKER), "w", encoding="utf-8") as marker:
-            marker.write("Written by pixel-asset-gen. --clean may delete this folder.\n")
+        write_marker(output_dir)
     for folder in folders:
         os.makedirs(os.path.join(output_dir, folder), exist_ok=True)
 
@@ -204,7 +176,8 @@ def _report_error(result: BuildResult, where: str, error: Exception, verbose: bo
         print(traceback.format_exc())
 
 
-def _guarded(opts: BuildOptions, result: BuildResult, step: str, fn: Callable, *args) -> bool:
+def _guarded(opts: BuildOptions, result: BuildResult, step: str,
+             fn: Callable[..., object], *args: object) -> bool:
     """Run a build step; report a failure instead of raising. True when it worked."""
     try:
         fn(*args)
@@ -221,6 +194,7 @@ def build_category(cat: Category, opts: BuildOptions, result: BuildResult) -> No
         result.seen_names.update(asset_name(a) for a in generated)
         assets = filter_assets(generated, f.types, f.exclude, f.grep)
     except Exception as error:
+        result.generation_failed = True
         _report_error(result, cat.key, error, opts.verbose)
         return
     if not assets:
@@ -284,6 +258,9 @@ def build_atlas(opts: BuildOptions, result: BuildResult) -> None:
 
 
 def build_preview(opts: BuildOptions, result: BuildResult) -> None:
+    if not result.previews:
+        print("\n>> Contact sheet\n  [SKIP] no assets were built, so there is nothing to show")
+        return
     sheet = contact_sheet(result.previews)
     sheet.save(os.path.join(opts.output_dir, "preview", "contact_sheet.png"))
     result.files += 1
@@ -291,6 +268,8 @@ def build_preview(opts: BuildOptions, result: BuildResult) -> None:
 
 
 def _warn_unmatched_names(opts: BuildOptions, result: BuildResult) -> None:
+    if result.generation_failed:  # the names may belong to the category that failed
+        return
     wanted = (opts.filters.types or frozenset()) | (opts.filters.exclude or frozenset())
     for name in sorted(wanted - result.seen_names):
         print(f"  [WARN] no asset named '{name}' in the selected categories")
@@ -298,7 +277,7 @@ def _warn_unmatched_names(opts: BuildOptions, result: BuildResult) -> None:
 
 def run_build(opts: BuildOptions) -> BuildResult:
     """Run the whole pipeline for the selected categories. The seed applies for this build only."""
-    selected = [c for k, c in CATEGORIES.items() if k in opts.filters.categories]
+    selected = selected_categories(opts)
     result = BuildResult()
     with seed_offset(opts.seed):
         if opts.writes_files and not _guarded(opts, result, "output folder", create_dirs,

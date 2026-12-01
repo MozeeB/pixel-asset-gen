@@ -151,18 +151,10 @@ def test_clean_is_refused_for_dangerous_targets(tmp_path, monkeypatch):
     assert cli.clean_refusal(str(tmp_path / "elsewhere" / "assets")) is None
 
 
-def test_clean_with_dry_run_deletes_nothing(tmp_path):
-    keep = tmp_path / "keep"
-    keep.mkdir()
-    (keep / "important.txt").write_text("x")
-    main(["--only", "ui", "--dry-run", "--clean", "--output", str(keep)])
-    main(["--only", "ui", "--validate-only", "--clean", "--output", str(keep)])
-    assert (keep / "important.txt").exists()
-
 
 def test_clean_refusal_stops_the_build(tmp_path, capsys, monkeypatch):
     deleted = []
-    monkeypatch.setattr(cli, "clean_output", lambda p: deleted.append(p))
+    monkeypatch.setattr(cli, "clean_output", lambda p, c=None, **kw: deleted.append(p))
     monkeypatch.chdir(tmp_path)
     assert main(["--only", "ui", "--clean", "--output", str(tmp_path)]) == 1
     assert deleted == [] and "Refusing" in out(capsys)

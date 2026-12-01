@@ -6,8 +6,7 @@ from pathlib import Path
 import pytest
 
 import engine.noise as noise
-from pipeline import build as build_mod
-from pipeline import cli
+from pipeline import cli, ownership
 from pipeline.cli import main
 from sprites.registry import CATEGORIES
 
@@ -21,34 +20,39 @@ def out(capsys):
 
 
 # High: --clean never removes the marker, in any deletion order
+def _real_layout(root):
+    for cat in CATEGORIES.values():
+        for folder in cat.all_dirs():
+            (root / folder).mkdir(parents=True, exist_ok=True)
+            (root / folder / "x.png").write_text("x")
+    for name in ("atlas", "preview"):
+        (root / name).mkdir(exist_ok=True)
+    (root / ownership.OUTPUT_MARKER).write_text("m")
+
+
 def test_clean_output_never_removes_the_marker_and_works_in_sorted_order(tmp_path, monkeypatch):
-    for name in sorted(build_mod.owned_entries() - {build_mod.OUTPUT_MARKER}):
-        (tmp_path / name).mkdir()
-    (tmp_path / build_mod.OUTPUT_MARKER).write_text("m")
+    _real_layout(tmp_path)
     removed = []
-    real = build_mod.shutil.rmtree
-    monkeypatch.setattr(build_mod.shutil, "rmtree", lambda p: (removed.append(Path(p).name),
-                                                               real(p)))
-    build_mod.clean_output(str(tmp_path))
-    assert removed == sorted(removed)
-    assert (tmp_path / build_mod.OUTPUT_MARKER).exists()
+    real = ownership.shutil.rmtree
+    monkeypatch.setattr(ownership.shutil, "rmtree", lambda p: (removed.append(str(p)), real(p)))
+    ownership.clean_output(str(tmp_path))
+    assert removed == sorted(removed) and removed
+    assert (tmp_path / ownership.OUTPUT_MARKER).exists()
 
 
 @pytest.mark.parametrize("failing", ["atlas", "characters", "ui", "weapons"])
 def test_a_failing_delete_keeps_the_marker_whatever_the_order(tmp_path, monkeypatch, failing):
-    for name in build_mod.owned_entries() - {build_mod.OUTPUT_MARKER}:
-        (tmp_path / name).mkdir()
-    (tmp_path / build_mod.OUTPUT_MARKER).write_text("m")
-    real = build_mod.shutil.rmtree
+    _real_layout(tmp_path)
+    real = ownership.shutil.rmtree
 
     def flaky(path):
-        if Path(path).name == failing:
+        if failing in Path(path).parts:
             raise PermissionError("locked")
         real(path)
-    monkeypatch.setattr(build_mod.shutil, "rmtree", flaky)
-    with pytest.raises(PermissionError):
-        build_mod.clean_output(str(tmp_path))
-    assert (tmp_path / build_mod.OUTPUT_MARKER).exists()
+    monkeypatch.setattr(ownership.shutil, "rmtree", flaky)
+    with pytest.raises(OSError):
+        ownership.clean_output(str(tmp_path))
+    assert (tmp_path / ownership.OUTPUT_MARKER).exists()
 
 
 def test_a_cleaned_folder_stays_marked_so_the_next_clean_works(tmp_path):

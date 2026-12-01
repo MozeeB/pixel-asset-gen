@@ -18,6 +18,7 @@ pipeline/build.py    filter by --only/--types/--exclude/--grep, apply --hue-shif
 pipeline/look.py     which vivid steps apply to which asset (the steps are in engine/look.py)
 pipeline/options.py  the settings for one build
 pipeline/listing.py  --list, --count, --info
+pipeline/ownership.py  the output-folder marker, the --clean guard and the scoped delete
 pipeline/save.py     PNG at every scale, JSON, GIF
 pipeline/godot.py    SpriteFrames .tres (with --godot)
 pipeline/preview.py  contact sheet (with --preview)
@@ -91,7 +92,7 @@ MY_PALETTE.shadow("primary")
 
 ## Cleaning
 
-`--clean` deletes only the folders the tool writes (the category folders, `atlas`, `preview`) and its `.pixel-asset-gen` marker, never other files in the output folder. It refuses a folder that holds other files and has no marker, a symlink, a file, a filesystem root, and your home or current folder. The marker is written only when the folder was missing or empty at its first build. For an older unmarked build, create an empty file named `.pixel-asset-gen` in it to allow `--clean` (folder names alone never prove ownership). `--clean` and its refusals print what they did. `--dry-run` and `--validate-only` never clean. `--seed` is part of the build options; `run_build` applies it with a context manager that restores the previous value, so it never leaks into the next build.
+`--clean` deletes the generated folders of the categories being built (every category without `--only`), never other files in the output folder. `atlas` and `preview` are cleaned only by a full build (no `--only`), because only a full build rebuilds them from everything; a partial build rewrites the atlas from just what it built. `--clean` cannot be combined with `--types`, `--exclude` or `--grep`, since it removes whole category folders. It never goes through a symlinked folder, and it first checks that all of it can be deleted, so a locked or unreadable folder stops it before anything is removed. The marker stays. It refuses a folder that holds other files and has no marker, a symlink, a file, a filesystem root, and your home or current folder. The marker is written only when the folder was missing or empty at its first build. For an older unmarked build, create an empty file named `.pixel-asset-gen` in it to allow `--clean` (folder names alone never prove ownership). A failed delete says what was already removed. `--dry-run` and `--validate-only` never clean. `--seed` is part of the build options; `run_build` applies it with a context manager that restores the previous value, so it never leaks into the next build.
 
 ## Tests and TDD
 
@@ -115,6 +116,8 @@ What the tests guard:
 - `test_look.py`, `test_no_black.py`, `test_outlines.py`: the art rules (vivid look, no pure black, outlines present).
 - `test_style.py`, `test_layering.py`: no dashes or banners, size limits, import direction.
 - `test_cli_inprocess.py`, `test_cli.py`, `test_godot.py`, `test_preview.py`, `test_registry.py`, `test_engine.py`: behavior of the pipeline and engine.
+
+If the baselines fail after a Pillow upgrade with no code change, compare the contact sheets before regenerating anything, so a real regression is not blessed.
 
 When art changes on purpose, look at the contact sheets first (`--preview`, with and without `--look vivid`), then rewrite all four baselines (classic and vivid, pixels and metadata) in one go:
 

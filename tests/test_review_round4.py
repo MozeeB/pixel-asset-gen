@@ -12,7 +12,7 @@ import engine.noise as noise
 from engine import look
 from engine.sprite import solid_bbox
 from pipeline import build as build_mod
-from pipeline import cli
+from pipeline import cli, ownership
 from pipeline.cli import main
 from pipeline.look import look_steps
 from pipeline.options import BuildOptions, Filters
@@ -52,14 +52,18 @@ def test_clean_keeps_the_users_files_even_in_a_marked_folder(tmp_path):
     assert (target / "src" / "game.py").read_text() == "code"
 
 
-def test_clean_output_removes_owned_entries_only(tmp_path):
-    for name in ("characters", "atlas", "preview", "ui"):
+def test_clean_output_removes_the_generated_folders_and_nothing_else(tmp_path):
+    for cat in CATEGORIES.values():
+        for folder in cat.all_dirs():
+            (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+            (tmp_path / folder / "x.png").write_text("x")
+    for name in ("atlas", "preview"):
         (tmp_path / name).mkdir()
         (tmp_path / name / "x.png").write_text("x")
     (tmp_path / ".pixel-asset-gen").write_text("m")
     (tmp_path / "keep.txt").write_text("k")
     (tmp_path / "docs").mkdir()
-    build_mod.clean_output(str(tmp_path))
+    ownership.clean_output(str(tmp_path))
     assert sorted(p.name for p in tmp_path.iterdir()) == [".pixel-asset-gen", "docs", "keep.txt"]
 
 
@@ -211,7 +215,7 @@ def test_clean_output_does_not_follow_symlinks_named_like_owned_entries(tmp_path
     (out / "items").symlink_to(victim, target_is_directory=True)
     (out / "ui").mkdir()
     (out / "ui" / "nested").symlink_to(victim, target_is_directory=True)
-    build_mod.clean_output(str(out))
+    ownership.clean_output(str(out))
     assert (victim / "keep.txt").read_text() == "keep" and (victim / "sub").is_dir()
     assert not (out / "items").exists() and not (out / "ui").exists()
 
@@ -293,7 +297,7 @@ def test_docs_describe_seed_hitbox_and_cleaning():
     claude = (ROOT / "CLAUDE.md").read_text()
     assert "all four baselines" in guide and "regen_baselines.py" in claude
     assert "module or package" in guide and "marker" in guide
-    assert "--clean" in guide and "only the folders" in guide
+    assert "--clean" in guide and "generated folders" in guide
     assert "vivid_shadow" in guide and "vivid_shadow" in claude
     assert "hitbox" in guide and "seed" in claude.lower()
     assert hash_tree and json and pytest  # keep imports used

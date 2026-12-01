@@ -1,20 +1,15 @@
 """Command line: parse arguments, run the build, print the report."""
 import argparse
+import math
 import os
 import sys
-from pathlib import Path
 
 from engine.quality import PROFILES, get_profile
-from pipeline.build import (
-    IGNORED_ENTRIES,
-    OUTPUT_MARKER,
-    BuildResult,
-    clean_output,
-    run_build,
-)
+from pipeline.build import BuildResult, run_build
 from pipeline.listing import count_assets, list_assets, show_info
 from pipeline.look import LOOKS
-from pipeline.options import DEFAULT_SCALES, BuildOptions, Filters
+from pipeline.options import DEFAULT_SCALES, BuildOptions, Filters, selected_categories
+from pipeline.ownership import clean_output, clean_refusal
 from sprites.registry import CATEGORIES
 
 DEFAULT_OUTPUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
@@ -43,49 +38,31 @@ def positive_int(value: str) -> int:
     return number
 
 
-def _looks_like_our_output(target: Path) -> bool:
-    """Missing, empty, or marked by a build. Folder names alone never prove ownership."""
-    if not target.exists():
-        return True
-    entries = {p.name for p in target.iterdir()} - IGNORED_ENTRIES
-    return not entries or OUTPUT_MARKER in entries
+def names_arg(value: str) -> frozenset[str]:
+    """argparse type for comma separated names. An empty list is a mistake, not 'no filter'."""
+    names = frozenset(v.strip() for v in value.split(",") if v.strip())
+    if not names:
+        raise argparse.ArgumentTypeError("give at least one name, like a,b")
+    return names
 
 
-def clean_refusal(path: str) -> str | None:
-    """Why --clean must not delete this folder, or None when it is fine."""
-    if Path(path).is_symlink():
-        return "it is a symlink"
-    if Path(path).exists() and not Path(path).is_dir():
-        return "it is not a folder"
-    target = Path(path).resolve()
-    cwd, home = Path.cwd().resolve(), Path.home().resolve()
-    if target.parent == target:
-        return "it is a filesystem root"
-    if target in (home, cwd):
-        return "it is your home or current folder"
-    if target in cwd.parents or target in home.parents:
-        return "it contains your home or current folder"
+def finite_float(value: str) -> float:
+    """argparse type for a number that is neither nan nor infinite."""
     try:
-        ours = _looks_like_our_output(target)
-    except OSError:
-        return "it cannot be read"
-    if not ours:
-        return (f"it is not a pixel-asset-gen output folder (no {OUTPUT_MARKER} marker). If it is "
-                f"one from an older build, create an empty file named {OUTPUT_MARKER} in it")
-    return None
-
-
-def _csv(value: str | None) -> frozenset[str] | None:
-    names = frozenset(v.strip() for v in (value or "").split(",") if v.strip())
-    return names or None
+        number = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{value}' is not a number")
+    if not math.isfinite(number):
+        raise argparse.ArgumentTypeError("must be a finite number")
+    return number
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Procedural pixel art asset generator")
     sel = p.add_argument_group("Filtering")
-    sel.add_argument("--only", help="Categories: " + ", ".join(CATEGORIES))
-    sel.add_argument("--types", help="Asset names to build")
-    sel.add_argument("--exclude", help="Asset names to skip")
+    sel.add_argument("--only", type=names_arg, help="Categories: " + ", ".join(CATEGORIES))
+    sel.add_argument("--types", type=names_arg, help="Asset names to build")
+    sel.add_argument("--exclude", type=names_arg, help="Asset names to skip")
     sel.add_argument("--grep", help="Substring match on asset names (case-insensitive)")
     out = p.add_argument_group("Output")
     out.add_argument("--output", "-o", help="Output folder (default: ./assets)")
@@ -102,14 +79,18 @@ def build_parser() -> argparse.ArgumentParser:
     proc.add_argument("--seed", type=int, default=0, help="Shift every noise seed")
     proc.add_argument("--look", choices=LOOKS, default="classic",
                       help="classic (default) or vivid: saturated, rim light, shadows, glow")
-    proc.add_argument("--hue-shift", type=float, default=0.0, help="Rotate colors by N degrees")
+    proc.add_argument("--hue-shift", type=finite_float, default=0.0,
+                      help="Rotate colors by N degrees")
     insp = p.add_argument_group("Inspection")
     insp.add_argument("--list", action="store_true", help="List assets")
     insp.add_argument("--count", action="store_true", help="Count assets per category")
     insp.add_argument("--info", metavar="NAME", help="Details for one asset")
     insp.add_argument("--dry-run", action="store_true", help="Show what would be built")
     insp.add_argument("--validate-only", action="store_true", help="Check against the profile")
-    p.add_argument("--clean", action="store_true", help="Delete the output folder first")
+    p.add_argument("--clean", action="store_true",
+                   help="First delete the generated folders of the categories being built "
+                        "(plus atlas and preview after a full build). Cannot be combined with "
+                        "--types, --exclude or --grep. Only in a folder this tool created")
     p.add_argument("--verbose", "-v", action="store_true", help="Show every scale variant")
     return p
 
@@ -120,8 +101,7 @@ def options_from_args(args: argparse.Namespace) -> BuildOptions:
         scales = args.scales
     else:
         scales = tuple(profile.scale_factors) if profile else DEFAULT_SCALES
-    filters = Filters(_csv(args.only) or frozenset(CATEGORIES), _csv(args.types),
-                      _csv(args.exclude), args.grep)
+    filters = Filters(args.only or frozenset(CATEGORIES), args.types, args.exclude, args.grep)
     return BuildOptions(
         output_dir=os.path.abspath(args.output) if args.output else DEFAULT_OUTPUT,
         filters=filters, scales=scales, profile=profile, hue_shift=args.hue_shift,
@@ -189,11 +169,15 @@ def print_summary(opts: BuildOptions, result: BuildResult) -> None:
 
 
 def _unknown_categories(args: argparse.Namespace) -> list[str]:
-    return sorted((_csv(args.only) or frozenset()) - set(CATEGORIES))
+    return sorted((args.only or frozenset()) - set(CATEGORIES))
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.clean and (args.types or args.exclude or args.grep):
+        parser.error("--clean cannot be combined with --types, --exclude or --grep: it removes "
+                     "whole category folders. Drop the filter, or delete files by hand")
     if args.count:
         return 0 if count_assets() else 1
     if args.info:
@@ -216,7 +200,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"  Cleaning {opts.output_dir}...")
         try:
-            clean_output(opts.output_dir)
+            full_build = opts.filters.categories == frozenset(CATEGORIES)
+            clean_output(opts.output_dir, selected_categories(opts),
+                         atlas=opts.write_atlas and full_build, preview=opts.preview and full_build)
         except OSError as error:
             print(f"ERROR: could not clean {opts.output_dir}: {error}")
             return 1

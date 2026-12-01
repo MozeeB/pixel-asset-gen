@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 from engine.quality import QualityProfile
+from sprites.registry import CATEGORIES, Category
 
 DEFAULT_SCALES = (1, 2, 4)
 
@@ -36,3 +37,8 @@ class BuildOptions:
     @property
     def writes_files(self) -> bool:
         return not (self.dry_run or self.validate_only)
+
+
+def selected_categories(opts: BuildOptions) -> list[Category]:
+    """The categories this build covers, in registry order."""
+    return [cat for key, cat in CATEGORIES.items() if key in opts.filters.categories]

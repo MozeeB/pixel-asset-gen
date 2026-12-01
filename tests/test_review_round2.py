@@ -41,6 +41,9 @@ def _old_python():
         exe = shutil.which(name) or (name if Path(name).exists() else None)
         if not exe:
             continue
+        if name == "/usr/bin/python3" and sys.platform == "darwin" and subprocess.run(
+                ["xcode-select", "-p"], capture_output=True).returncode != 0:
+            continue  # without the developer tools this is a stub that opens an installer
         ver = subprocess.run([exe, "-c", "import sys;print(sys.version_info[:2] < (3, 10))"],
                              capture_output=True, text=True).stdout.strip()
         if ver == "True":
@@ -143,7 +146,7 @@ def test_clean_refuses_a_non_empty_folder_that_is_not_a_build_output(tmp_path, c
     docs.mkdir()
     (docs / "thesis.docx").write_text("precious")
     deleted = []
-    monkeypatch.setattr(cli, "clean_output", lambda p: deleted.append(p))
+    monkeypatch.setattr(cli, "clean_output", lambda p, c=None, **kw: deleted.append(p))
     monkeypatch.chdir(tmp_path)
     assert main(["--only", "ui", "--clean", "--output", str(docs)]) == 1
     assert deleted == [] and "not a pixel-asset-gen output" in out(capsys)
