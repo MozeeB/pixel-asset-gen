@@ -1,5 +1,7 @@
 extends Node2D
 
+const FramesLoader := preload("res://scripts/frames_loader.gd")
+
 const TILE_SIZE := 16
 const WORLD_W := 50
 const WORLD_H := 40
@@ -15,9 +17,7 @@ func _ready() -> void:
 	_place_npcs()
 
 
-# ============================================================
 # TERRAIN
-# ============================================================
 
 func _generate_terrain() -> void:
 	var grass_tex := load("res://assets/terrain/grass.png") as Texture2D
@@ -67,7 +67,7 @@ func _generate_terrain() -> void:
 	for wy in range(4):
 		for wx in range(5):
 			var obj := _create_animated_sprite(
-				"res://assets/objects/water_waves.png", 8, 8.3, Vector2i(16, 16))
+				"res://assets/objects/water_waves.png")
 			obj.position = Vector2((12 + wx) * TILE_SIZE, (11 + wy) * TILE_SIZE)
 			obj.centered = false
 			$Objects.add_child(obj)
@@ -78,15 +78,13 @@ func _generate_terrain() -> void:
 		for ly in range(2):
 			for lx in range(3):
 				var lava := _create_animated_sprite(
-					lava_tex_path, 8, 6.7, Vector2i(16, 16))
+					lava_tex_path)
 				lava.position = Vector2((41 + lx) * TILE_SIZE, (26 + ly) * TILE_SIZE)
 				lava.centered = false
 				$Objects.add_child(lava)
 
 
-# ============================================================
 # NATURAL OBJECTS
-# ============================================================
 
 func _place_objects() -> void:
 	# Forest trees (scattered)
@@ -98,7 +96,7 @@ func _place_objects() -> void:
 	]
 	for pos in tree_positions:
 		var tree := _create_animated_sprite(
-			"res://assets/objects/tree_sway.png", 8, 6.7, Vector2i(16, 16))
+			"res://assets/objects/tree_sway.png")
 		tree.position = pos * TILE_SIZE
 		tree.centered = false
 		tree.scale = Vector2(2, 2)
@@ -112,7 +110,7 @@ func _place_objects() -> void:
 	]
 	for pos in grass_positions:
 		var g := _create_animated_sprite(
-			"res://assets/objects/grass_sway.png", 8, 8.3, Vector2i(16, 16))
+			"res://assets/objects/grass_sway.png")
 		g.position = pos * TILE_SIZE
 		g.centered = false
 		$Objects.add_child(g)
@@ -124,7 +122,7 @@ func _place_objects() -> void:
 	]
 	for rpos in rock_positions:
 		var rock := _create_animated_sprite(
-			"res://assets/objects/rock_idle.png", 8, 5.0, Vector2i(16, 16))
+			"res://assets/objects/rock_idle.png")
 		rock.position = rpos * TILE_SIZE
 		rock.centered = false
 		rock.scale = Vector2(1.5, 1.5)
@@ -133,14 +131,14 @@ func _place_objects() -> void:
 	# Leaf swirls
 	for lpos in [Vector2(11, 10), Vector2(6, 36), Vector2(28, 8)]:
 		var leaves := _create_animated_sprite(
-			"res://assets/objects/leaf_swirl.png", 8, 10.0, Vector2i(16, 16))
+			"res://assets/objects/leaf_swirl.png")
 		leaves.position = lpos * TILE_SIZE
 		leaves.centered = false
 		$Objects.add_child(leaves)
 
 	# Sky cycle background
 	var sky := _create_animated_sprite(
-		"res://assets/objects/sky_cycle.png", 8, 3.3, Vector2i(16, 16))
+		"res://assets/objects/sky_cycle.png")
 	sky.position = Vector2(0, -20)
 	sky.centered = false
 	sky.scale = Vector2(50, 1.5)
@@ -149,7 +147,7 @@ func _place_objects() -> void:
 	# Clouds scrolling
 	for ci in range(4):
 		var cloud := _create_animated_sprite(
-			"res://assets/objects/sky_clouds.png", 8, 4.0, Vector2i(32, 16))
+			"res://assets/objects/sky_clouds.png")
 		cloud.position = Vector2(ci * 200, -10)
 		cloud.centered = false
 		cloud.scale = Vector2(2, 1.5)
@@ -157,14 +155,12 @@ func _place_objects() -> void:
 		$Background.add_child(cloud)
 
 
-# ============================================================
 # EFFECTS
-# ============================================================
 
 func _place_effects() -> void:
 	# Campfire with fire
 	var fire := _create_animated_sprite(
-		"res://assets/effects/fire.png", 8, 10.0, Vector2i(16, 16))
+		"res://assets/effects/fire.png")
 	fire.position = Vector2(6, 6) * TILE_SIZE
 	fire.centered = false
 	fire.scale = Vector2(1.5, 1.5)
@@ -172,7 +168,7 @@ func _place_effects() -> void:
 
 	# Smoke above campfire
 	var smoke := _create_animated_sprite(
-		"res://assets/effects/smoke_puff.png", 6, 8.0, Vector2i(16, 16))
+		"res://assets/effects/smoke_puff.png")
 	smoke.position = Vector2(6, 5) * TILE_SIZE
 	smoke.centered = false
 	smoke.modulate.a = 0.6
@@ -180,14 +176,14 @@ func _place_effects() -> void:
 
 	# Magic sparkle near water
 	var sparkle := _create_animated_sprite(
-		"res://assets/effects/magic_sparkle.png", 8, 12.5, Vector2i(16, 16))
+		"res://assets/effects/magic_sparkle.png")
 	sparkle.position = Vector2(11, 12) * TILE_SIZE
 	sparkle.centered = false
 	$Effects.add_child(sparkle)
 
 	# Heal aura near a tree
 	var heal := _create_animated_sprite(
-		"res://assets/effects/heal_aura.png", 8, 10.0, Vector2i(16, 16))
+		"res://assets/effects/heal_aura.png")
 	heal.position = Vector2(10, 5) * TILE_SIZE
 	heal.centered = false
 	heal.scale = Vector2(1.5, 1.5)
@@ -195,7 +191,7 @@ func _place_effects() -> void:
 
 	# Portal at adventure zone
 	var portal := _create_animated_sprite(
-		"res://assets/effects/portal.png", 8, 11.1, Vector2i(16, 16))
+		"res://assets/effects/portal.png")
 	portal.position = Vector2(44, 35) * TILE_SIZE
 	portal.centered = false
 	portal.scale = Vector2(2, 2)
@@ -203,7 +199,7 @@ func _place_effects() -> void:
 
 	# Lightning near wizard tower
 	var lightning := _create_animated_sprite(
-		"res://assets/effects/lightning_strike.png", 6, 10.0, Vector2i(16, 16))
+		"res://assets/effects/lightning_strike.png")
 	lightning.position = Vector2(43, 6) * TILE_SIZE
 	lightning.centered = false
 	lightning.scale = Vector2(2, 2)
@@ -211,29 +207,27 @@ func _place_effects() -> void:
 
 	# Energy orb near crystal cave
 	var orb := _create_animated_sprite(
-		"res://assets/effects/energy_orb.png", 8, 10.0, Vector2i(16, 16))
+		"res://assets/effects/energy_orb.png")
 	orb.position = Vector2(42, 31) * TILE_SIZE
 	orb.centered = false
 	$Effects.add_child(orb)
 
 	# Shield bash effect near castle gate
 	var shield_bash := _create_animated_sprite(
-		"res://assets/effects/shield_bash.png", 6, 12.0, Vector2i(16, 16))
+		"res://assets/effects/shield_bash.png")
 	shield_bash.position = Vector2(36, 4) * TILE_SIZE
 	shield_bash.centered = false
 	$Effects.add_child(shield_bash)
 
 	# Frost burst near ice area
 	var frost := _create_animated_sprite(
-		"res://assets/effects/frost_burst.png", 6, 10.0, Vector2i(16, 16))
+		"res://assets/effects/frost_burst.png")
 	frost.position = Vector2(46, 12) * TILE_SIZE
 	frost.centered = false
 	$Effects.add_child(frost)
 
 
-# ============================================================
 # WEAPONS (display + scattered enchanted)
-# ============================================================
 
 func _place_weapons() -> void:
 	# Weapon rack inside castle courtyard
@@ -309,16 +303,14 @@ func _place_weapons() -> void:
 	]
 	for e: Dictionary in enchanted:
 		var ew := _create_animated_sprite(
-			"res://assets/weapons/" + e["file"] + ".png", 8, e["fps"], Vector2i(16, 16))
+			"res://assets/weapons/" + e["file"] + ".png")
 		ew.position = e["pos"] * TILE_SIZE
 		ew.centered = false
 		ew.scale = Vector2(1.5, 1.5)
 		$Weapons.add_child(ew)
 
 
-# ============================================================
 # BUILDINGS (Village + Castle + Adventure)
-# ============================================================
 
 func _place_buildings() -> void:
 	var BSCALE := Vector2(4, 4)
@@ -327,7 +319,7 @@ func _place_buildings() -> void:
 
 	# === Village Row ===
 	var house := _create_building_animated(
-		"res://assets/buildings/house_idle.png", 8, 5.0, BSCALE)
+		"res://assets/buildings/house_idle.png", BSCALE)
 	house.position = Vector2(2, 20) * TILE_SIZE
 	$Buildings.add_child(house)
 
@@ -342,17 +334,17 @@ func _place_buildings() -> void:
 	$Buildings.add_child(wood_house)
 
 	var inn := _create_building_animated(
-		"res://assets/buildings/inn_idle.png", 8, 6.7, BSCALE)
+		"res://assets/buildings/inn_idle.png", BSCALE)
 	inn.position = Vector2(17, 20) * TILE_SIZE
 	$Buildings.add_child(inn)
 
 	var shop := _create_building_animated(
-		"res://assets/buildings/shop_idle.png", 8, 6.7, BSCALE)
+		"res://assets/buildings/shop_idle.png", BSCALE)
 	shop.position = Vector2(22, 20) * TILE_SIZE
 	$Buildings.add_child(shop)
 
 	var smith := _create_building_animated(
-		"res://assets/buildings/blacksmith_idle.png", 8, 8.3, BSCALE)
+		"res://assets/buildings/blacksmith_idle.png", BSCALE)
 	smith.position = Vector2(27, 20) * TILE_SIZE
 	$Buildings.add_child(smith)
 
@@ -363,12 +355,12 @@ func _place_buildings() -> void:
 	$Buildings.add_child(church)
 
 	var fountain := _create_building_animated(
-		"res://assets/buildings/fountain_splash.png", 8, 8.3, BSCALE)
+		"res://assets/buildings/fountain_splash.png", BSCALE)
 	fountain.position = Vector2(12, 28) * TILE_SIZE
 	$Buildings.add_child(fountain)
 
 	var well := _create_building_animated(
-		"res://assets/buildings/well_idle.png", 8, 5.0, SMALL)
+		"res://assets/buildings/well_idle.png", SMALL)
 	well.position = Vector2(8, 29) * TILE_SIZE
 	$Buildings.add_child(well)
 
@@ -384,7 +376,7 @@ func _place_buildings() -> void:
 	$Buildings.add_child(barn)
 
 	var windmill := _create_building_animated(
-		"res://assets/buildings/windmill_spin.png", 8, 6.7, BIG)
+		"res://assets/buildings/windmill_spin.png", BIG)
 	windmill.position = Vector2(9, 33) * TILE_SIZE
 	$Buildings.add_child(windmill)
 
@@ -395,33 +387,33 @@ func _place_buildings() -> void:
 
 	# === Castle Area ===
 	var castle := _create_building_animated(
-		"res://assets/buildings/castle_idle.png", 8, 6.7, BIG)
+		"res://assets/buildings/castle_idle.png", BIG)
 	castle.position = Vector2(35, 1) * TILE_SIZE
 	$Buildings.add_child(castle)
 
 	var watchtower := _create_building_animated(
-		"res://assets/buildings/watchtower_idle.png", 8, 7.1, BIG)
+		"res://assets/buildings/watchtower_idle.png", BIG)
 	watchtower.position = Vector2(32, 10) * TILE_SIZE
 	$Buildings.add_child(watchtower)
 
 	var wizard := _create_building_animated(
-		"res://assets/buildings/tower_idle.png", 8, 5.6, BIG)
+		"res://assets/buildings/tower_idle.png", BIG)
 	wizard.position = Vector2(42, 8) * TILE_SIZE
 	$Buildings.add_child(wizard)
 
 	# === Adventure Locations ===
 	var dungeon := _create_building_animated(
-		"res://assets/buildings/dungeon_entrance_idle.png", 8, 7.7, BSCALE)
+		"res://assets/buildings/dungeon_entrance_idle.png", BSCALE)
 	dungeon.position = Vector2(40, 25) * TILE_SIZE
 	$Buildings.add_child(dungeon)
 
 	var cave := _create_building_animated(
-		"res://assets/buildings/crystal_cave_idle.png", 8, 6.3, BSCALE)
+		"res://assets/buildings/crystal_cave_idle.png", BSCALE)
 	cave.position = Vector2(40, 32) * TILE_SIZE
 	$Buildings.add_child(cave)
 
 	var lighthouse := _create_building_animated(
-		"res://assets/buildings/lighthouse_idle.png", 8, 6.7, BIG)
+		"res://assets/buildings/lighthouse_idle.png", BIG)
 	lighthouse.position = Vector2(46, 18) * TILE_SIZE
 	$Buildings.add_child(lighthouse)
 
@@ -436,9 +428,7 @@ func _place_buildings() -> void:
 	$Buildings.add_child(ruins)
 
 
-# ============================================================
 # ITEMS (scattered pickups)
-# ============================================================
 
 func _place_items() -> void:
 	# Items near buildings and paths
@@ -472,9 +462,7 @@ func _place_items() -> void:
 		$Items.add_child(s)
 
 
-# ============================================================
 # NPCs (villagers near buildings, merchant at market)
-# ============================================================
 
 func _place_npcs() -> void:
 	# Villagers wandering near buildings
@@ -484,7 +472,7 @@ func _place_npcs() -> void:
 	]
 	for pos in villager_positions:
 		var villager := _create_animated_sprite(
-			"res://assets/characters/npcs/villager.png", 8, 6.7, Vector2i(16, 16))
+			"res://assets/characters/npcs/villager.png")
 		villager.position = pos * TILE_SIZE
 		villager.centered = false
 		villager.scale = Vector2(2, 2)
@@ -492,20 +480,17 @@ func _place_npcs() -> void:
 
 	# Merchant at market stall
 	var merchant := _create_animated_sprite(
-		"res://assets/characters/npcs/merchant.png", 8, 5.0, Vector2i(16, 16))
+		"res://assets/characters/npcs/merchant.png")
 	merchant.position = Vector2(5, 29) * TILE_SIZE
 	merchant.centered = false
 	merchant.scale = Vector2(2, 2)
 	$NPCs.add_child(merchant)
 
 
-# ============================================================
 # HELPERS
-# ============================================================
 
-func _create_building_animated(tex_path: String, frame_count: int,
-		fps: float, bscale: Vector2) -> AnimatedSprite2D:
-	var sprite := _create_animated_sprite(tex_path, frame_count, fps, Vector2i(16, 16))
+func _create_building_animated(tex_path: String, bscale: Vector2) -> AnimatedSprite2D:
+	var sprite := _create_animated_sprite(tex_path)
 	sprite.scale = bscale
 	sprite.centered = false
 	return sprite
@@ -526,29 +511,15 @@ func _create_static_sprite(tex_path: String) -> Sprite2D:
 	return s
 
 
-func _create_animated_sprite(tex_path: String, frame_count: int,
-		fps: float, frame_size: Vector2i) -> AnimatedSprite2D:
+func _create_animated_sprite(tex_path: String) -> AnimatedSprite2D:
 	var sprite := AnimatedSprite2D.new()
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-
-	if not ResourceLoader.exists(tex_path):
+	var frames: SpriteFrames = FramesLoader.single(tex_path.replace(".png", ".tres"))
+	if frames == null:
 		return sprite
-
-	var frames := SpriteFrames.new()
-	if frames.has_animation("default"):
-		frames.remove_animation("default")
-
-	frames.add_animation("default")
-	frames.set_animation_speed("default", fps)
 	frames.set_animation_loop("default", true)
-
-	var sheet: Texture2D = load(tex_path)
-	for i in frame_count:
-		var atlas := AtlasTexture.new()
-		atlas.atlas = sheet
-		atlas.region = Rect2(i * frame_size.x, 0, frame_size.x, frame_size.y)
-		frames.add_frame("default", atlas)
-
 	sprite.sprite_frames = frames
 	sprite.play("default")
 	return sprite
+
+

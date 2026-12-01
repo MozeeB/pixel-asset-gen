@@ -2,8 +2,8 @@
 Terrain tiles with fractal noise and auto-tile edge variants.
 """
 
-from engine.drawing import new_sprite, put_pixel, dither_fill, draw_outline_thick
-from engine.palette import TERRAIN, TRANSPARENT
+from engine.drawing import new_sprite, put_pixel
+from engine.palette import TERRAIN
 from engine.noise import noise_map, fractal_noise
 from engine.sprite import SpriteSheet, StaticSprite
 
@@ -130,9 +130,7 @@ def generate_tree() -> StaticSprite:
     return StaticSprite("tree", img, "terrain")
 
 
-# ============================================================
 # ANIMATED TILES
-# ============================================================
 
 def generate_water(seed: int = 600) -> SpriteSheet:
     t = TERRAIN
@@ -181,9 +179,7 @@ def generate_lava(seed: int = 700) -> SpriteSheet:
     return SpriteSheet("lava", frames, frame_duration_ms=150)
 
 
-# ============================================================
 # AUTO-TILE GENERATION (4-bit bitmask: N, E, S, W)
-# ============================================================
 
 def generate_autotile_set(base_tile: StaticSprite, edge_color: tuple,
                           name: str) -> list[StaticSprite]:
@@ -200,7 +196,6 @@ def generate_autotile_set(base_tile: StaticSprite, edge_color: tuple,
         has_s = mask & 4
         has_w = mask & 8
 
-        # Draw edges
         if has_n:
             for x in range(16):
                 put_pixel(img, x, 0, edge_color)

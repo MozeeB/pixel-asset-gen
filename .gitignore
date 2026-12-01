@@ -31,3 +31,9 @@ Thumbs.db
 
 # Claude Code
 .claude/
+
+# Test coverage
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/

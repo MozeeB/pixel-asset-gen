@@ -5,7 +5,7 @@ UI elements: hearts, mana orb, health bars, buttons, inventory.
 from PIL import Image, ImageDraw
 from engine.drawing import new_sprite, put_pixel, draw_outline_thick, create_spritesheet
 from engine.palette import UI, TRANSPARENT
-from engine.sprite import StaticSprite, SpriteSheet
+from engine.sprite import StaticSprite
 
 
 def generate_heart_full() -> StaticSprite:
@@ -127,7 +127,6 @@ def generate_healthbar(fill_pct: float = 1.0, name_suffix: str = "") -> StaticSp
 
     # Background
     draw.rectangle([0, 0, w - 1, h - 1], fill=u.base("bg_dark"), outline=u.base("border"))
-    # Fill
     fill_w = int((w - 4) * fill_pct)
     if fill_w > 0:
         # Color based on fill level

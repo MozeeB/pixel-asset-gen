@@ -4,7 +4,8 @@ Pure Python, deterministic via seed, no external dependencies.
 """
 
 import math
-import random
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 
 def _hash_2d(x: int, y: int, seed: int) -> float:
@@ -23,6 +24,21 @@ def _smooth(t: float) -> float:
     return t * t * (3 - 2 * t)
 
 
+_seed_offset = 0
+
+
+@contextmanager
+def seed_offset(offset: int) -> Iterator[None]:
+    """Apply a noise seed offset inside the block and restore the previous one afterwards."""
+    global _seed_offset
+    previous, _seed_offset = _seed_offset, offset
+    try:
+        yield
+    finally:
+        _seed_offset = previous
+
+
+
 def value_noise_2d(x: float, y: float, seed: int = 42, scale: float = 1.0) -> float:
     """2D value noise returning a value in [-1, 1].
 
@@ -31,6 +47,7 @@ def value_noise_2d(x: float, y: float, seed: int = 42, scale: float = 1.0) -> fl
         seed: Deterministic seed.
         scale: Noise frequency (smaller = larger features).
     """
+    seed = seed + _seed_offset
     x_scaled = x * scale
     y_scaled = y * scale
 

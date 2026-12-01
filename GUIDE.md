@@ -1,240 +1,59 @@
-# Pixel Art Asset Generator - Guide
+# Guide
 
-Production-ready pixel art game asset generator in **Kingdom Rush cel-shaded style**. Produces sprite sheets with animations, JSON metadata, texture atlases, and animated GIFs at multiple scales.
+How the generator is built and how to extend it. Command line options are listed in [README.md](README.md).
 
-## Art Style
+## Art style
 
-All assets use a Kingdom Rush-inspired cel-shaded look:
+- 2px warm dark brown outline `OUTLINE = (50, 35, 25)` from `draw_outline_thick()`.
+- Muted, grey-shifted colors with warm undertones. The darkest color should be the outline brown, not black.
+- Three tones per surface (highlight +25%, base, shadow -30%) with hard edges, no gradients.
+- Texture helpers: brick, planks, stone cracks, grass spikes, thatch.
 
-- **Thick outlines**: 2px warm dark brown `(50, 35, 25)` via `draw_outline_thick()`
-- **Muted colors**: Grey-shifted with warm undertones, no pure black anywhere
-- **Bold shading**: Highlight +25% / Shadow -30% (stronger contrast than flat pixel art)
-- **Texture patterns**: Brick mortar, wood planks, stone cracks, grass spikes
-- **Cel-shaded volumes**: 3-4 tones per surface with hard transitions (no gradients)
-
-## Quick Start
-
-```bash
-# Generate everything
-python generate_assets.py
-
-# Generate with mobile quality profile
-python generate_assets.py --profile mobile
-
-# Generate with desktop quality profile
-python generate_assets.py --profile desktop
-```
-
-## CLI Reference
-
-### Filtering
-
-| Flag | Description | Example |
-|------|-------------|---------|
-| `--only` | Comma-separated categories | `--only player,objects` |
-| `--types` | Comma-separated asset names | `--types rock_idle,tree_sway` |
-| `--exclude` | Comma-separated names to skip | `--exclude slime_blue,slime_red` |
-| `--grep` | Fuzzy search on asset names | `--grep fire` |
-
-### Output Control
-
-| Flag | Description | Example |
-|------|-------------|---------|
-| `--output`, `-o` | Custom output directory | `--output ./my_assets` |
-| `--scales` | Custom scale factors | `--scales 1,2,3,4,8` |
-| `--profile` | Quality profile | `--profile mobile` |
-| `--no-atlas` | Skip texture atlas | `--no-atlas` |
-| `--no-metadata` | Skip JSON metadata | `--no-metadata` |
-| `--gif` | Export animated GIFs | `--gif` |
-| `--gif-scale N` | GIF scale factor (default: 4) | `--gif-scale 8` |
-
-### Procedural Control
-
-| Flag | Description | Example |
-|------|-------------|---------|
-| `--seed N` | Global seed offset for variation | `--seed 999` |
-| `--hue-shift N` | Recolor all sprites by N degrees | `--hue-shift 120` |
-
-### Inspection
-
-| Flag | Description | Example |
-|------|-------------|---------|
-| `--list` | List all assets with details | `--list` |
-| `--count` | Asset count summary per category | `--count` |
-| `--info NAME` | Detailed info for one asset | `--info rock_idle` |
-| `--dry-run` | Show what would be generated | `--dry-run` |
-| `--validate-only` | Validate sizes only | `--validate-only` |
-
-### Maintenance
-
-| Flag | Description | Example |
-|------|-------------|---------|
-| `--clean` | Delete output dir before generating | `--clean` |
-| `--verbose`, `-v` | Show all scale variants in output | `-v` |
-
-## Usage Examples
-
-### Filtering
-
-```bash
-# Generate only player and objects
-python generate_assets.py --only player,objects
-
-# Generate specific assets by name
-python generate_assets.py --only objects --types rock_idle,tree_sway,water_waves
-
-# Generate all enemies except blue and red slimes
-python generate_assets.py --only enemies --exclude slime_blue,slime_red
-
-# Find all fire-related assets across all categories
-python generate_assets.py --grep fire --list
-
-# Combine: objects matching "leaf" only
-python generate_assets.py --only objects --grep leaf
-```
-
-### Procedural Control
-
-```bash
-# Different seed for variation
-python generate_assets.py --seed 999
-
-# Recolor everything +120 degrees
-python generate_assets.py --hue-shift 120
-
-# Create themed biome variants
-python generate_assets.py --hue-shift 0 --only terrain,objects --output ./biome_forest
-python generate_assets.py --hue-shift 30 --only terrain,objects --output ./biome_desert
-python generate_assets.py --hue-shift 200 --only terrain,objects --output ./biome_ice
-python generate_assets.py --hue-shift 330 --only terrain,objects --output ./biome_volcanic
-
-# Enemy difficulty color variants
-python generate_assets.py --only enemies --hue-shift 0 --output ./enemies_normal
-python generate_assets.py --only enemies --hue-shift 120 --output ./enemies_elite
-python generate_assets.py --only enemies --hue-shift 240 --output ./enemies_boss
-```
-
-### Real-World Workflows
-
-```bash
-# Quick prototype: just player + terrain
-python generate_assets.py --only player,terrain --profile mobile --no-atlas
-
-# Preview all animations as GIFs for review
-python generate_assets.py --gif --gif-scale 8 --no-atlas
-
-# CI/CD: validate all assets pass mobile quality
-python generate_assets.py --profile mobile --validate-only
-
-# Production build: clean, mobile profile, all assets
-python generate_assets.py --clean --profile mobile
-
-# Iterate on one asset quickly
-python generate_assets.py --only objects --types tree_sway --gif --gif-scale 8 --no-atlas
-```
-
-## Available Categories
-
-| Category | Key | Assets | Description |
-|----------|-----|--------|-------------|
-| Player | `player` | 7 x 4 dirs | idle, walk, run, attack (visible sword), jump, hit, death |
-| Enemies | `enemies` | 21 | 5 types x idle/hit/death (slime x3, skeleton, bat, ghost, goblin) |
-| NPCs | `npcs` | 4 | villager, merchant with animations |
-| Terrain | `terrain` | 42 | 9 tile types + 32 autotile edge variants |
-| Items | `items` | 13 | weapons, potions, gems, misc (static) |
-| UI | `ui` | 13 | hearts, bars, buttons, inventory (static) |
-| Effects | `effects` | 24 | explosions, magic, particles, combos |
-| Objects | `objects` | 12 | rock, sky, leaf, tree, water, grass animations |
-| Weapons | `weapons` | 29 | melee, ranged, magic, shields, enchanted, rarity |
-| Buildings | `buildings` | 21 | houses, castle, shops, church, windmill, ruins |
-
-**Total: 186 assets (96 animated, 90 static)**
-
-## Quality Profiles
-
-| Setting | Mobile | Desktop |
-|---------|--------|---------|
-| Scales | 2x, 3x, 4x | 1x, 2x, 4x |
-| Target DPI | 326 | 96 |
-| Max atlas | 2048x2048 | 4096x4096 |
-| Min sprite | 16px | 16px |
-| POT atlas | Yes | Yes |
-
-## Output Structure
+## How a build runs
 
 ```
-assets/
-  characters/
-    player/          # 7 directional animations (4 dirs each)
-    enemies/         # 5 enemy types x 3 states
-    npcs/            # 2 NPCs with animations
-  terrain/
-    autotile/        # 32 auto-tile variants
-  items/
-    weapons/         # sword, shield, bow, axe
-    potions/         # health, mana, stamina
-    gems/            # ruby, sapphire, emerald
-    misc/            # coin, key, chest
-  ui/                # hearts, bars, buttons, inventory
-  effects/           # 24 visual effects
-  objects/           # 12 natural object animations
-  weapons/           # 29 weapons, shields, enchanted
-  buildings/         # 21 buildings & structures
-  atlas/             # texture atlas + mappings
+sprites/<category>   generate_all() returns SpriteSheet, DirectionalSprite or StaticSprite objects
+sprites/registry.py  one Category record per category: label, output folder, sprite type
+pipeline/build.py    filter by --only/--types/--exclude/--grep, apply --hue-shift then --look, save each asset
+pipeline/look.py     which vivid steps apply to which asset (the steps are in engine/look.py)
+pipeline/options.py  the settings for one build
+pipeline/listing.py  --list, --count, --info
+pipeline/save.py     PNG at every scale, JSON, GIF
+pipeline/godot.py    SpriteFrames .tres (with --godot)
+pipeline/preview.py  contact sheet (with --preview)
+pipeline/cli.py      argument parsing and the printed report
 ```
 
-## Architecture
+Layers only import downward: `engine` imports nothing from the project, `sprites` imports `engine`, `pipeline` imports both. A test checks this.
 
-```
-engine/
-  drawing.py    # Pixel primitives, thick outlines, texture patterns, shading
-  sprite.py     # SpriteSheet, DirectionalSprite, StaticSprite
-  palette.py    # KR-style muted warm palettes, 3-tier shading, KR_OUTLINE
-  noise.py      # Value noise + fractal noise for procedural generation
-  metadata.py   # JSON export
-  atlas.py      # Texture atlas packing
-  quality.py    # Quality profiles and validation
-  scaling.py    # Nearest-neighbor scaling
+## Looks
 
-sprites/
-  player.py     # Player animations (7 states x 4 directions, visible sword)
-  enemies.py    # 5 enemy types with variants
-  npcs.py       # Villager, merchant
-  terrain.py    # 9 tiles + 32 autotiles
-  items.py      # Weapons, potions, gems, misc
-  ui.py         # Health bars, buttons, inventory
-  effects.py    # 24 visual effects
-  objects.py    # 12 natural object animations
-  weapons.py    # 29 weapons, shields, enchanted, rarity
-  buildings.py  # 21 buildings & structures
-```
+`classic` is the default output. `--look vivid` post-processes every finished frame with `engine/look.py`, so no generator changes:
 
-### Key Engine Functions
+- grade: more saturation and contrast, grey tones pulled toward orange, nothing darker than lightness 0.12
+- rim light: first interior pixels under an upper-left outline are lifted, and the pixels beside a lower-right outline are darkened (light from the top left)
+- contact shadow: soft shadow in free rows under characters, objects and buildings (most sprites fill the 16x16 canvas, so few have room)
+- glow: 1px translucent halo on effects
+- lava re-ramped from dark red to a yellow core, `stone` and `dirt` get cobbles, autotile borders are darkened
 
-**Drawing (engine/drawing.py):**
-- `new_sprite(w, h)` — create transparent canvas
-- `put_pixel(img, x, y, color)` — draw single pixel
-- `draw_outline_thick(img, color, thickness)` — KR-style 2px outline
-- `draw_brick_pattern(img, ...)` — brick wall texture
-- `draw_plank_pattern(img, ...)` — wood plank texture
-- `draw_stone_texture(img, ...)` — stone crack texture
-- `draw_grass_spikes(img, ...)` — KR-style grass blades
-- `draw_thatch_pattern(img, ...)` — roof thatch texture
-- `apply_shading_auto(img, palette_map)` — cel-shaded volume
-- `composite_layers(*layers)` — layer composition
+`pipeline/look.py` decides which steps apply to which asset. Compare looks with `--preview`. Shadow and glow pixels are faint (alpha under 128), so GIFs drop them and hitboxes ignore them.
 
-**Palette (engine/palette.py):**
-- `KR_OUTLINE = (50, 35, 25)` — warm dark brown, never black
-- `mute_color(rgb, factor)` — shift toward grey
-- `warm_shift(rgb, amount)` — shift toward warm
-- 9 palettes: PLAYER, TERRAIN, WEAPONS, ITEMS, UI, ENEMIES, OBJECTS, EFFECTS, BUILDINGS
+## Engine helpers
 
-### Adding New Assets
+`engine/drawing.py`
+- `new_sprite(w, h)`, `put_pixel(img, x, y, color)`, `draw_circle`, `draw_line`, `draw_rect`
+- `draw_outline_thick(img)`, `apply_shading_auto(img, shade_map)`, `shade_and_outline(img, shade_map)`
+- `apply_flash(img, intensity)` for hit feedback
+- `draw_brick_pattern`, `draw_plank_pattern`, `draw_stone_texture`, `draw_grass_spikes`, `draw_thatch_pattern`
+- `composite_layers(*layers)`
 
-1. Create a generator function in the appropriate `sprites/*.py` module
-2. Return a `SpriteSheet` (animated) or `StaticSprite` (static)
-3. Add it to that module's `generate_all()` function
-4. The main pipeline auto-discovers via `generate_all()`
+`engine/palette.py`: ready-made palettes (`PLAYER`, `TERRAIN`, `WEAPONS`, `ITEMS`, `UI`, `ENEMIES`, `OBJECTS`, `EFFECTS`, `BUILDINGS`), `mute_color`, `warm_shift`, `recolor`.
+
+`engine/noise.py`: `value_noise_2d`, `fractal_noise`, `noise_map`. `--seed N` shifts every noise seed by N.
+
+## Add an asset
+
+Write a generator in the matching `sprites/` module, return a sprite object, and add it to that module's `generate_all()`.
 
 ```python
 from engine.drawing import new_sprite, put_pixel, draw_outline_thick
@@ -244,38 +63,65 @@ from engine.sprite import SpriteSheet
 def generate_my_animation() -> SpriteSheet:
     frames = []
     for f in range(8):
-        img = new_sprite()  # 16x16 transparent
+        img = new_sprite()  # 16x16, transparent
         put_pixel(img, 7, 7, OBJECTS.base("rock_gray"))
-        img = draw_outline_thick(img)  # 2px KR outline
-        frames.append(img)
+        frames.append(draw_outline_thick(img))
     return SpriteSheet("my_animation", frames, frame_duration_ms=100, loop=True)
 ```
 
-### Palette System
+Pixel primitives (`put_pixel`, `draw_line`, `flood_fill`) paint onto an image you own and return nothing. Functions that make a new picture (`draw_outline_thick`, `apply_shading_auto`, `apply_flash`, the look steps) return a new image: always use the result. A test fails if a result is thrown away. Keep functions under 50 lines and files under 800 lines; `weapons`, `buildings` and `effects` are packages for that reason.
 
-Colors use KR-style muted 3-tier shading:
+## Add a category
+
+1. Create a module or package `sprites/<name>` with `generate_all()`.
+2. Add one `Category(...)` entry in `sprites/registry.py`. Use `sub_dirs` or `sub_by_category` if static sprites need sub-folders, and the `vivid_rim`, `vivid_shadow` and `vivid_glow` flags to say which vivid steps the category gets. Extra files written after a category (like `tileset.json`) go in `POST_BUILD` in `pipeline/build.py`.
+
+The command line, listing, counting and saving all read the registry, so nothing else changes.
+
+## Add a palette
 
 ```python
 from engine.palette import _build_palette
 
-MY_PALETTE = _build_palette("my_palette", {
-    "primary": (100, 150, 200),   # Muted RGB base
-    "accent": (200, 100, 50),     # Warm accent
-})
-
-MY_PALETTE.highlight("primary")  # +25% lightness
-MY_PALETTE.base("primary")       # Original muted color
-MY_PALETTE.shadow("primary")     # -30% lightness
+MY_PALETTE = _build_palette("my_palette", {"primary": (100, 150, 200)})
+MY_PALETTE.highlight("primary")
+MY_PALETTE.base("primary")
+MY_PALETTE.shadow("primary")
 ```
 
-## Godot 4.6 Integration
+## Cleaning
 
-A complete sample Godot project demonstrates all assets working together:
+`--clean` deletes only the folders the tool writes (the category folders, `atlas`, `preview`) and its `.pixel-asset-gen` marker, never other files in the output folder. It refuses a folder that holds other files and has no marker, a symlink, a file, a filesystem root, and your home or current folder. The marker is written only when the folder was missing or empty at its first build. For an older unmarked build, create an empty file named `.pixel-asset-gen` in it to allow `--clean` (folder names alone never prove ownership). `--clean` and its refusals print what they did. `--dry-run` and `--validate-only` never clean. `--seed` is part of the build options; `run_build` applies it with a context manager that restores the previous value, so it never leaks into the next build.
 
-**World:** 50x40 tiles with village, castle, nature, adventure zones
-**Player:** 7 animations, weapon switching (Q/E), held weapon sprite
-**Enemies:** 10 enemies with wandering AI, idle/hit/death
-**Buildings:** 21 structures at 3x-6x scale
-**Viewport:** 1280x720 HD landscape, 1.5x camera zoom
+## Tests and TDD
 
-Controls: Arrow keys (move), Shift (run), Space (attack), Q/E (switch weapon)
+Work test first: write the test, watch it fail, write the least code that passes, then tidy.
+
+```bash
+pip install -r requirements-dev.txt
+pytest                      # all tests
+pytest --cov                # all tests plus coverage, fails below 85%
+pytest -x --lf              # stop at the first failure, rerun only what failed last time
+pytest tests/test_look.py -k rim    # one test while you work
+```
+
+1. Red: add a test that describes the behavior. Run it and check it fails for the right reason.
+2. Green: write the smallest change that makes it pass.
+3. Refactor with the tests green. Keep `pyflakes` clean.
+4. A bug fix starts with a test that reproduces the bug.
+
+What the tests guard:
+- `test_regression.py`: every default-run PNG matches `tests/baseline_hashes.json`, so pixels never change by accident.
+- `test_look.py`, `test_no_black.py`, `test_outlines.py`: the art rules (vivid look, no pure black, outlines present).
+- `test_style.py`, `test_layering.py`: no dashes or banners, size limits, import direction.
+- `test_cli_inprocess.py`, `test_cli.py`, `test_godot.py`, `test_preview.py`, `test_registry.py`, `test_engine.py`: behavior of the pipeline and engine.
+
+When art changes on purpose, look at the contact sheets first (`--preview`, with and without `--look vivid`), then rewrite all four baselines (classic and vivid, pixels and metadata) in one go:
+
+```bash
+python tests/regen_baselines.py
+```
+
+## Godot
+
+`python generate_assets.py --godot` writes a `.tres` SpriteFrames next to each animated PNG, with paths like `res://assets/...` (the output folder name). [godot-sample](godot-sample/README.md) loads them through `scripts/frames_loader.gd`.

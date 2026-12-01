@@ -4,33 +4,13 @@ Slime (3 colors), skeleton, bat, ghost, goblin.
 Each enemy has idle, hit (2 frames), and death (4 frames) animations.
 """
 
+from PIL import Image
+
 from engine.drawing import (
-    new_sprite, put_pixel, draw_outline, draw_outline_thick, apply_shading_auto,
-    draw_circle, draw_ellipse_filled,
+    new_sprite, put_pixel, apply_flash, shade_and_outline
 )
 from engine.palette import ENEMIES, ShadedColor, recolor
-from engine.sprite import SpriteSheet, StaticSprite
-
-
-def _shade_and_outline(img, shade_map=None):
-    if shade_map:
-        img = apply_shading_auto(img, shade_map)
-    return draw_outline_thick(img)
-
-
-def _apply_flash(img, intensity: float = 0.7):
-    """Apply a white flash effect for hit feedback."""
-    result = img.copy()
-    w, h = img.size
-    for y in range(h):
-        for x in range(w):
-            px = result.getpixel((x, y))
-            if px[3] > 0:
-                r = int(px[0] + (255 - px[0]) * intensity)
-                g = int(px[1] + (255 - px[1]) * intensity)
-                b = int(px[2] + (255 - px[2]) * intensity)
-                result.putpixel((x, y), (r, g, b, px[3]))
-    return result
+from engine.sprite import SpriteSheet
 
 
 def _shrink_sprite(img, factor: float):
@@ -60,9 +40,7 @@ def _shrink_sprite(img, factor: float):
     return result
 
 
-# ============================================================
 # SLIME (8-frame, 3 color variants)
-# ============================================================
 
 def _draw_slime_frame(f: int, base_color, eye_color, shaded: ShadedColor) -> "Image.Image":
     img = new_sprite()
@@ -96,7 +74,7 @@ def _draw_slime_frame(f: int, base_color, eye_color, shaded: ShadedColor) -> "Im
     put_pixel(img, 6, ey - 1, shaded.highlight)
 
     shade_map = {base_color: shaded}
-    return _shade_and_outline(img, shade_map)
+    return shade_and_outline(img, shade_map)
 
 
 def generate_slime(hue_shift: float = 0.0, name_suffix: str = "") -> SpriteSheet:
@@ -128,7 +106,7 @@ def generate_slime_hit(hue_shift: float = 0.0, name_suffix: str = "") -> SpriteS
             shadow=recolor(shaded.shadow, hue_shift),
         )
     # Frame 0: flash + squished
-    f0 = _apply_flash(_draw_slime_frame(1, base, eye, shaded), 0.7)
+    f0 = apply_flash(_draw_slime_frame(1, base, eye, shaded), 0.7)
     # Frame 1: recoil bounce
     f1 = _draw_slime_frame(3, base, eye, shaded)
     return SpriteSheet(f"slime{name_suffix}_hit", [f0, f1], frame_duration_ms=80, loop=False,
@@ -148,7 +126,7 @@ def generate_slime_death(hue_shift: float = 0.0, name_suffix: str = "") -> Sprit
         )
     frames = []
     # Frame 0: flash
-    frames.append(_apply_flash(_draw_slime_frame(0, base, eye, shaded), 0.5))
+    frames.append(apply_flash(_draw_slime_frame(0, base, eye, shaded), 0.5))
     # Frame 1: flatten (very squished)
     frames.append(_draw_slime_frame(1, base, eye, shaded))
     # Frame 2: shrink
@@ -161,9 +139,7 @@ def generate_slime_death(hue_shift: float = 0.0, name_suffix: str = "") -> Sprit
                        frame_durations_ms=[80, 100, 120, 150])
 
 
-# ============================================================
 # SKELETON
-# ============================================================
 
 def generate_skeleton() -> SpriteSheet:
     e = ENEMIES
@@ -209,14 +185,14 @@ def generate_skeleton() -> SpriteSheet:
         put_pixel(img, 10, 14 + y_off, bone)
 
         shade_map = {bone: shade}
-        frames.append(_shade_and_outline(img, shade_map))
+        frames.append(shade_and_outline(img, shade_map))
 
     return SpriteSheet("skeleton", frames, frame_duration_ms=200)
 
 
 def generate_skeleton_hit() -> SpriteSheet:
     idle = generate_skeleton()
-    f0 = _apply_flash(idle.frames[0], 0.7)
+    f0 = apply_flash(idle.frames[0], 0.7)
     f1 = idle.frames[1]
     return SpriteSheet("skeleton_hit", [f0, f1], frame_duration_ms=80, loop=False,
                        frame_durations_ms=[60, 100])
@@ -225,7 +201,7 @@ def generate_skeleton_hit() -> SpriteSheet:
 def generate_skeleton_death() -> SpriteSheet:
     idle = generate_skeleton()
     frames = [
-        _apply_flash(idle.frames[0], 0.5),
+        apply_flash(idle.frames[0], 0.5),
         idle.frames[2],
         _shrink_sprite(idle.frames[0], 0.6),
         _shrink_sprite(idle.frames[0], 0.2),
@@ -234,9 +210,7 @@ def generate_skeleton_death() -> SpriteSheet:
                        frame_durations_ms=[80, 100, 120, 150])
 
 
-# ============================================================
 # BAT (6-frame wing flap)
-# ============================================================
 
 def generate_bat() -> SpriteSheet:
     e = ENEMIES
@@ -282,14 +256,14 @@ def generate_bat() -> SpriteSheet:
                 put_pixel(img, 10 + i, 7 + i, body_c)
 
         shade_map = {body_c: shade}
-        frames.append(_shade_and_outline(img, shade_map))
+        frames.append(shade_and_outline(img, shade_map))
 
     return SpriteSheet("bat", frames, frame_duration_ms=80)
 
 
 def generate_bat_hit() -> SpriteSheet:
     idle = generate_bat()
-    f0 = _apply_flash(idle.frames[0], 0.7)
+    f0 = apply_flash(idle.frames[0], 0.7)
     f1 = idle.frames[3]  # wings down = recoil look
     return SpriteSheet("bat_hit", [f0, f1], frame_duration_ms=80, loop=False,
                        frame_durations_ms=[60, 100])
@@ -298,7 +272,7 @@ def generate_bat_hit() -> SpriteSheet:
 def generate_bat_death() -> SpriteSheet:
     idle = generate_bat()
     frames = [
-        _apply_flash(idle.frames[2], 0.5),  # flash with wings down
+        apply_flash(idle.frames[2], 0.5),  # flash with wings down
         idle.frames[3],
         _shrink_sprite(idle.frames[3], 0.6),
         _shrink_sprite(idle.frames[3], 0.2),
@@ -307,9 +281,7 @@ def generate_bat_death() -> SpriteSheet:
                        frame_durations_ms=[80, 100, 120, 150])
 
 
-# ============================================================
 # GHOST (8-frame float + wave)
-# ============================================================
 
 def generate_ghost() -> SpriteSheet:
     e = ENEMIES
@@ -347,14 +319,14 @@ def generate_ghost() -> SpriteSheet:
 
         # Semi-transparent effect
         shade_map = {body_c: shade}
-        frames.append(_shade_and_outline(img, shade_map))
+        frames.append(shade_and_outline(img, shade_map))
 
     return SpriteSheet("ghost", frames, frame_duration_ms=150)
 
 
 def generate_ghost_hit() -> SpriteSheet:
     idle = generate_ghost()
-    f0 = _apply_flash(idle.frames[0], 0.7)
+    f0 = apply_flash(idle.frames[0], 0.7)
     f1 = idle.frames[2]
     return SpriteSheet("ghost_hit", [f0, f1], frame_duration_ms=80, loop=False,
                        frame_durations_ms=[60, 100])
@@ -379,9 +351,7 @@ def generate_ghost_death() -> SpriteSheet:
                        frame_durations_ms=[80, 120, 150, 180])
 
 
-# ============================================================
 # GOBLIN
-# ============================================================
 
 def generate_goblin() -> SpriteSheet:
     e = ENEMIES
@@ -426,14 +396,14 @@ def generate_goblin() -> SpriteSheet:
         put_pixel(img, 10, 14 + y_off, shade.shadow)
 
         shade_map = {g: shade}
-        frames.append(_shade_and_outline(img, shade_map))
+        frames.append(shade_and_outline(img, shade_map))
 
     return SpriteSheet("goblin", frames, frame_duration_ms=150)
 
 
 def generate_goblin_hit() -> SpriteSheet:
     idle = generate_goblin()
-    f0 = _apply_flash(idle.frames[0], 0.7)
+    f0 = apply_flash(idle.frames[0], 0.7)
     f1 = idle.frames[1]
     return SpriteSheet("goblin_hit", [f0, f1], frame_duration_ms=80, loop=False,
                        frame_durations_ms=[60, 100])
@@ -442,7 +412,7 @@ def generate_goblin_hit() -> SpriteSheet:
 def generate_goblin_death() -> SpriteSheet:
     idle = generate_goblin()
     frames = [
-        _apply_flash(idle.frames[0], 0.5),
+        apply_flash(idle.frames[0], 0.5),
         idle.frames[2],
         _shrink_sprite(idle.frames[0], 0.6),
         _shrink_sprite(idle.frames[0], 0.2),

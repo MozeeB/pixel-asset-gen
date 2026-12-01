@@ -6,10 +6,10 @@ Writes frame data, hitboxes, anchors, and animation info alongside PNGs.
 import json
 import os
 
-from engine.sprite import SpriteSheet, DirectionalSprite, StaticSprite
+from engine.sprite import Asset, StaticSprite
 
 
-def export_metadata(sprite, output_path: str) -> str:
+def export_metadata(sprite: Asset, output_path: str) -> str:
     """Export JSON metadata for any sprite type. Returns path to JSON file."""
     meta = sprite.to_metadata()
     json_path = os.path.splitext(output_path)[0] + ".json"

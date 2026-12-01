@@ -1,0 +1,38 @@
+"""Settings for one build, parsed once from the command line."""
+from dataclasses import dataclass
+
+from engine.quality import QualityProfile
+
+DEFAULT_SCALES = (1, 2, 4)
+
+
+@dataclass(frozen=True)
+class Filters:
+    categories: frozenset[str]
+    types: frozenset[str] | None = None
+    exclude: frozenset[str] | None = None
+    grep: str | None = None
+
+
+@dataclass(frozen=True)
+class BuildOptions:
+    output_dir: str
+    filters: Filters
+    scales: tuple[int, ...] = DEFAULT_SCALES
+    profile: QualityProfile | None = None
+    hue_shift: float = 0.0
+    seed: int = 0
+    look: str = "classic"
+    export_gif: bool = False
+    gif_scale: int = 4
+    write_metadata: bool = True
+    write_atlas: bool = True
+    godot: bool = False
+    preview: bool = False
+    dry_run: bool = False
+    validate_only: bool = False
+    verbose: bool = False
+
+    @property
+    def writes_files(self) -> bool:
+        return not (self.dry_run or self.validate_only)

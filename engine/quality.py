@@ -5,7 +5,7 @@ Defines minimum quality settings for mobile games and desktop games,
 including scale factors, atlas limits, and validation rules.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,7 @@ class QualityProfile:
     description: str
     # Scale factors to generate (e.g., [1, 2, 4])
     scale_factors: tuple[int, ...]
-    # Minimum scale factor — sprites below this won't be exported
+    # Minimum scale factor, sprites below this won't be exported
     min_scale: int
     # Maximum texture atlas dimension (width or height)
     max_atlas_size: int
@@ -35,7 +35,7 @@ class QualityProfile:
 
 MOBILE = QualityProfile(
     name="mobile",
-    description="Mobile games (iOS/Android) — touch-friendly, GPU-safe atlas sizes",
+    description="Mobile games (iOS/Android), touch-friendly, GPU-safe atlas sizes",
     scale_factors=(2, 3, 4),
     min_scale=2,
     max_atlas_size=2048,
@@ -49,7 +49,7 @@ MOBILE = QualityProfile(
 
 DESKTOP = QualityProfile(
     name="desktop",
-    description="Desktop games (PC/Mac/Linux) — crisp pixel art at native resolution",
+    description="Desktop games (PC/Mac/Linux), crisp pixel art at native resolution",
     scale_factors=(1, 2, 4),
     min_scale=1,
     max_atlas_size=4096,
@@ -99,7 +99,7 @@ def validate_sprite_size(width: int, height: int, profile: QualityProfile,
     if rendered_w < profile.min_rendered_size or rendered_h < profile.min_rendered_size:
         warnings.append(
             f"[{profile.name}] {sprite_type} renders at {rendered_w}x{rendered_h} "
-            f"(at {profile.min_scale}x) — minimum {profile.min_rendered_size}px for {profile.name}"
+            f"(at {profile.min_scale}x), minimum {profile.min_rendered_size}px for {profile.name}"
         )
 
     return warnings
