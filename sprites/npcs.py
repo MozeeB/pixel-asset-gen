@@ -3,24 +3,10 @@ NPC sprites: villager and merchant, with outlines and shading.
 Each NPC has idle and hit (2-frame flinch) animations.
 """
 
-from engine.drawing import new_sprite, put_pixel, draw_outline, draw_outline_thick, apply_shading_auto
+from engine.drawing import new_sprite, put_pixel, apply_flash, shade_and_outline
 from engine.palette import PLAYER, ITEMS, ShadedColor
 from engine.sprite import SpriteSheet
 
-
-def _apply_flash(img, intensity: float = 0.7):
-    """Apply a white flash effect for hit feedback."""
-    result = img.copy()
-    w, h = img.size
-    for y in range(h):
-        for x in range(w):
-            px = result.getpixel((x, y))
-            if px[3] > 0:
-                r = int(px[0] + (255 - px[0]) * intensity)
-                g = int(px[1] + (255 - px[1]) * intensity)
-                b = int(px[2] + (255 - px[2]) * intensity)
-                result.putpixel((x, y), (r, g, b, px[3]))
-    return result
 
 ROBE_COLOR = (160, 80, 40)
 ROBE_SHADED = ShadedColor.from_base(ROBE_COLOR)
@@ -28,11 +14,6 @@ MERCHANT_ROBE = (120, 40, 140)
 MERCHANT_SHADED = ShadedColor.from_base(MERCHANT_ROBE)
 BLONDE = (180, 140, 60)
 BLONDE_SHADED = ShadedColor.from_base(BLONDE)
-
-
-def _shade_and_outline(img, shade_map):
-    img = apply_shading_auto(img, shade_map)
-    return draw_outline_thick(img)
 
 
 def generate_villager() -> SpriteSheet:
@@ -74,7 +55,7 @@ def generate_villager() -> SpriteSheet:
         for pos in [(5, 13), (6, 13), (9, 13), (10, 13)]:
             put_pixel(img, pos[0], pos[1] + y_off, (100, 60, 30))
 
-        frames.append(_shade_and_outline(img, shade_map))
+        frames.append(shade_and_outline(img, shade_map))
 
     return SpriteSheet("villager", frames, frame_duration_ms=200)
 
@@ -120,14 +101,14 @@ def generate_merchant() -> SpriteSheet:
         put_pixel(img, 6, 13 + y_off, (80, 40, 100))
         put_pixel(img, 9, 13 + y_off, (80, 40, 100))
 
-        frames.append(_shade_and_outline(img, shade_map))
+        frames.append(shade_and_outline(img, shade_map))
 
     return SpriteSheet("merchant", frames, frame_duration_ms=200)
 
 
 def generate_villager_hit() -> SpriteSheet:
     idle = generate_villager()
-    f0 = _apply_flash(idle.frames[0], 0.6)
+    f0 = apply_flash(idle.frames[0], 0.6)
     f1 = idle.frames[1]  # bobbed frame as flinch
     return SpriteSheet("villager_hit", [f0, f1], frame_duration_ms=100, loop=False,
                        frame_durations_ms=[80, 120])
@@ -135,7 +116,7 @@ def generate_villager_hit() -> SpriteSheet:
 
 def generate_merchant_hit() -> SpriteSheet:
     idle = generate_merchant()
-    f0 = _apply_flash(idle.frames[0], 0.6)
+    f0 = apply_flash(idle.frames[0], 0.6)
     f1 = idle.frames[1]
     return SpriteSheet("merchant_hit", [f0, f1], frame_duration_ms=100, loop=False,
                        frame_durations_ms=[80, 120])

@@ -3,20 +3,12 @@ Item sprites: weapons, potions, gems, misc.
 All with outlines and shading.
 """
 
-from engine.drawing import new_sprite, put_pixel, draw_outline_thick, apply_shading_auto
-from engine.palette import ITEMS, TERRAIN, PLAYER, ShadedColor, recolor
+from engine.drawing import new_sprite, put_pixel, shade_and_outline
+from engine.palette import ITEMS, TERRAIN, PLAYER
 from engine.sprite import StaticSprite
 
 
-def _finalize(img, shade_map=None):
-    if shade_map:
-        img = apply_shading_auto(img, shade_map)
-    return draw_outline_thick(img)
-
-
-# ============================================================
 # WEAPONS
-# ============================================================
 
 def generate_sword() -> StaticSprite:
     it = ITEMS
@@ -40,7 +32,7 @@ def generate_sword() -> StaticSprite:
     put_pixel(img, 7, 1, it.highlight("metal"))
 
     shade_map = {metal: metal_s}
-    return StaticSprite("sword", _finalize(img, shade_map), "weapons")
+    return StaticSprite("sword", shade_and_outline(img, shade_map), "weapons")
 
 
 def generate_shield() -> StaticSprite:
@@ -71,7 +63,7 @@ def generate_shield() -> StaticSprite:
         put_pixel(img, i + 1, 7, gold)
 
     shade_map = {shirt: shirt_s}
-    return StaticSprite("shield", _finalize(img, shade_map), "weapons")
+    return StaticSprite("shield", shade_and_outline(img, shade_map), "weapons")
 
 
 def generate_bow() -> StaticSprite:
@@ -94,7 +86,7 @@ def generate_bow() -> StaticSprite:
     put_pixel(img, 15, 7, it.base("metal"))
     put_pixel(img, 14, 8, it.base("metal"))
 
-    return StaticSprite("bow", _finalize(img), "weapons")
+    return StaticSprite("bow", shade_and_outline(img), "weapons")
 
 
 def generate_axe() -> StaticSprite:
@@ -115,12 +107,10 @@ def generate_axe() -> StaticSprite:
     put_pixel(img, 10, 5, it.highlight("metal"))
 
     shade_map = {metal: it.colors["metal"]}
-    return StaticSprite("axe", _finalize(img, shade_map), "weapons")
+    return StaticSprite("axe", shade_and_outline(img, shade_map), "weapons")
 
 
-# ============================================================
 # POTIONS (3 variants generated from base)
-# ============================================================
 
 def _generate_potion(color_key: str, name: str) -> StaticSprite:
     it = ITEMS
@@ -153,7 +143,7 @@ def _generate_potion(color_key: str, name: str) -> StaticSprite:
     put_pixel(img, 8, 9, (255, 255, 255, 180))
 
     shade_map = {color: shaded}
-    return StaticSprite(name, _finalize(img, shade_map), "potions")
+    return StaticSprite(name, shade_and_outline(img, shade_map), "potions")
 
 
 def generate_health_potion() -> StaticSprite:
@@ -166,9 +156,7 @@ def generate_stamina_potion() -> StaticSprite:
     return _generate_potion("potion_green", "stamina_potion")
 
 
-# ============================================================
 # GEMS (3 colors)
-# ============================================================
 
 def _generate_gem(color_key: str, name: str) -> StaticSprite:
     it = ITEMS
@@ -196,7 +184,7 @@ def _generate_gem(color_key: str, name: str) -> StaticSprite:
     put_pixel(img, 9, 8, shaded.shadow)
 
     shade_map = {color: shaded}
-    return StaticSprite(name, _finalize(img, shade_map), "gems")
+    return StaticSprite(name, shade_and_outline(img, shade_map), "gems")
 
 
 def generate_ruby() -> StaticSprite:
@@ -209,9 +197,7 @@ def generate_emerald() -> StaticSprite:
     return _generate_gem("gem_green", "emerald")
 
 
-# ============================================================
 # MISC ITEMS
-# ============================================================
 
 def generate_coin() -> StaticSprite:
     it = ITEMS
@@ -237,7 +223,7 @@ def generate_coin() -> StaticSprite:
     put_pixel(img, 6, 7, shaded.highlight)
 
     shade_map = {gold: shaded}
-    return StaticSprite("coin", _finalize(img, shade_map), "misc")
+    return StaticSprite("coin", shade_and_outline(img, shade_map), "misc")
 
 
 def generate_key() -> StaticSprite:
@@ -259,7 +245,7 @@ def generate_key() -> StaticSprite:
     put_pixel(img, 10, 12, gold)
 
     shade_map = {gold: shaded}
-    return StaticSprite("key", _finalize(img, shade_map), "misc")
+    return StaticSprite("key", shade_and_outline(img, shade_map), "misc")
 
 
 def generate_chest() -> StaticSprite:
@@ -294,7 +280,7 @@ def generate_chest() -> StaticSprite:
     put_pixel(img, 7, 8, it.shadow("gold"))
 
     shade_map = {wood: wood_s}
-    return StaticSprite("chest", _finalize(img, shade_map), "misc")
+    return StaticSprite("chest", shade_and_outline(img, shade_map), "misc")
 
 
 def generate_all() -> list:

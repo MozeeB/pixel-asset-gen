@@ -1,20 +1,19 @@
 """
 Color palette system with 3-tier shading and hue recoloring.
-Kingdom Rush style: muted warm colors, no pure blacks, grey undertones.
+Style: muted warm colors, no pure blacks, grey undertones.
 Every color has highlight / base / shadow variants generated from HSL.
 """
 
 import colorsys
 from dataclasses import dataclass, field
 
-
 RGB = tuple[int, int, int]
 RGBA = tuple[int, int, int, int]
 TRANSPARENT = (0, 0, 0, 0)
 
-# Kingdom Rush style outline — warm dark brown, NEVER pure black
-KR_OUTLINE = (50, 35, 25)
-KR_OUTLINE_LIGHT = (80, 60, 45)
+# Outline color: warm dark brown, NEVER pure black
+OUTLINE = (50, 35, 25)
+OUTLINE_LIGHT = (80, 60, 45)
 
 
 def _clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -22,17 +21,17 @@ def _clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
 
 
 def rgb_to_hsl(r: int, g: int, b: int) -> tuple[float, float, float]:
-    h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
-    return h, s, l
+    h, lightness, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    return h, s, lightness
 
 
-def hsl_to_rgb(h: float, s: float, l: float) -> RGB:
-    r, g, b = colorsys.hls_to_rgb(h, l, s)
+def hsl_to_rgb(h: float, s: float, lightness: float) -> RGB:
+    r, g, b = colorsys.hls_to_rgb(h, lightness, s)
     return (int(r * 255), int(g * 255), int(b * 255))
 
 
 def mute_color(color: RGB, grey_factor: float = 0.15) -> RGB:
-    """Shift a color toward grey (desaturate) by grey_factor. KR style muting."""
+    """Shift a color toward grey (desaturate) by grey_factor. Muted look."""
     r, g, b = color
     grey = int(0.299 * r + 0.587 * g + 0.114 * b)
     return (
@@ -52,20 +51,26 @@ def warm_shift(color: RGB, amount: float = 0.05) -> RGB:
     )
 
 
+SHADOW_FLOOR = 0.20  # lightness; the outline brown is 0.147, so shadows stay a little lighter
+
+
+def shadow_lightness(lightness: float, drop: float) -> float:
+    """Lightness of a shadow tone: dropped, but never below the floor and never above the base."""
+    return _clamp(max(lightness - drop, min(lightness, SHADOW_FLOOR)))
+
+
 def shading_tiers(base: RGB, highlight_boost: float = 0.25,
                   shadow_drop: float = 0.30) -> tuple[RGB, RGB, RGB]:
-    """Return (highlight, base, shadow) — KR style bold contrast."""
-    h, s, l = rgb_to_hsl(*base)
-    highlight = hsl_to_rgb(h, s, _clamp(l + highlight_boost))
-    shadow = hsl_to_rgb(h, s, _clamp(l - shadow_drop))
-    return highlight, base, shadow
+    """Return (highlight, base, shadow), bold contrast."""
+    tiers = ShadedColor.from_base(base, highlight_boost, shadow_drop)
+    return tiers.highlight, base, tiers.shadow
 
 
 def recolor(color: RGB, hue_shift: float) -> RGB:
     """Shift the hue of a color by `hue_shift` degrees (0-360)."""
-    h, s, l = rgb_to_hsl(*color)
+    h, s, lightness = rgb_to_hsl(*color)
     new_h = (h + hue_shift / 360.0) % 1.0
-    return hsl_to_rgb(new_h, s, l)
+    return hsl_to_rgb(new_h, s, lightness)
 
 
 def recolor_palette(palette: dict[str, RGB], hue_shift: float) -> dict[str, RGB]:
@@ -83,11 +88,11 @@ class ShadedColor:
     @classmethod
     def from_base(cls, base: RGB, highlight_boost: float = 0.25,
                   shadow_drop: float = 0.30) -> "ShadedColor":
-        h, s, l = rgb_to_hsl(*base)
+        h, s, lightness = rgb_to_hsl(*base)
         return cls(
-            highlight=hsl_to_rgb(h, s, _clamp(l + highlight_boost)),
+            highlight=hsl_to_rgb(h, s, _clamp(lightness + highlight_boost)),
             base=base,
-            shadow=hsl_to_rgb(h, s, _clamp(l - shadow_drop)),
+            shadow=hsl_to_rgb(h, s, shadow_lightness(lightness, shadow_drop)),
         )
 
 
@@ -122,10 +127,8 @@ def _build_palette(name: str, raw: dict[str, RGB]) -> PaletteSet:
     return PaletteSet(name=name, colors=colors)
 
 
-# ============================================================
-# KINGDOM RUSH STYLE PALETTE DEFINITIONS
-# Muted, warm, grey-shifted — no pure blacks
-# ============================================================
+# PALETTE DEFINITIONS
+# Muted, warm, grey-shifted, no pure blacks
 
 PLAYER = _build_palette("player", {
     "skin": (210, 170, 135),
@@ -133,7 +136,7 @@ PLAYER = _build_palette("player", {
     "shirt": (140, 80, 65),
     "pants": (65, 55, 50),
     "boots": (85, 55, 35),
-    "outline": KR_OUTLINE,
+    "outline": OUTLINE,
     "eyes": (50, 35, 25),
     "belt": (165, 130, 55),
 })
@@ -152,19 +155,19 @@ TERRAIN = _build_palette("terrain", {
 })
 
 WEAPONS = _build_palette("weapons", {
-    # Metals — warm steel, no cold blue
+    # Metals, warm steel, no cold blue
     "iron": (145, 140, 135),
     "steel": (165, 165, 160),
     "gold_metal": (195, 170, 85),
     "dark_metal": (65, 55, 50),
     "crystal": (135, 170, 210),
     "bone": (200, 190, 165),
-    # Handles — warm wood tones
+    # Handles, warm wood tones
     "wood": (130, 85, 45),
     "dark_wood": (90, 58, 32),
     "leather": (140, 95, 50),
     "grip_wrap": (110, 78, 42),
-    # Enchantments — muted magic
+    # Enchantments, muted magic
     "fire": (235, 135, 40),
     "fire_bright": (245, 205, 85),
     "ice": (110, 175, 220),
@@ -173,11 +176,11 @@ WEAPONS = _build_palette("weapons", {
     "lightning_bright": (245, 240, 185),
     "poison": (95, 185, 70),
     "shadow": (85, 50, 105),
-    # Magic — muted
+    # Magic, muted
     "magic_blue": (70, 110, 210),
     "magic_purple": (145, 65, 200),
     "magic_white": (215, 215, 230),
-    # Rarity — muted glows
+    # Rarity, muted glows
     "common": (155, 150, 145),
     "uncommon": (70, 170, 65),
     "rare": (65, 100, 210),
@@ -257,7 +260,7 @@ EFFECTS = _build_palette("effects", {
     "magic_blue": (85, 145, 220),
     "magic_purple": (145, 85, 215),
     "spark": (240, 235, 220),
-    # Advanced — muted
+    # Advanced, muted
     "ghost_blue": (105, 135, 215),
     "ghost_cyan": (120, 195, 225),
     "slash_white": (225, 225, 235),
@@ -282,7 +285,7 @@ EFFECTS = _build_palette("effects", {
 })
 
 BUILDINGS = _build_palette("buildings", {
-    # Walls — warm, textured
+    # Walls, warm, textured
     "stone_wall": (170, 160, 145),
     "stone_dark": (120, 110, 100),
     "brick": (165, 100, 65),
@@ -291,7 +294,7 @@ BUILDINGS = _build_palette("buildings", {
     "wood_dark": (110, 75, 42),
     "plaster": (210, 200, 180),
     "plaster_crack": (180, 170, 155),
-    # Roofs — muted
+    # Roofs, muted
     "roof_red": (160, 60, 45),
     "roof_blue": (60, 80, 125),
     "roof_thatch": (185, 160, 85),

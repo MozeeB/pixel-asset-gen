@@ -3,11 +3,14 @@ Player character sprites: 4-directional animations for idle, walk, run,
 attack, jump, hit, and death. With outline and 3-tier shading applied.
 """
 
+from functools import partial
+
+from PIL import Image
+
 from engine.drawing import (
-    new_sprite, put_pixel, draw_outline, draw_outline_thick, apply_shading_auto,
-    mirror_horizontal, draw_rect, get_pixel,
+    new_sprite, put_pixel, apply_flash, shade_and_outline
 )
-from engine.palette import PLAYER, ShadedColor, TRANSPARENT
+from engine.palette import PLAYER
 from engine.sprite import SpriteSheet, DirectionalSprite
 
 # Shading map for auto-shading pass
@@ -132,10 +135,7 @@ def _draw_player_up(y_off: int = 0) -> "Image.Image":
     return img
 
 
-def _finalize(img):
-    """Apply shading and outline to a player frame."""
-    img = apply_shading_auto(img, _SHADE_MAP)
-    return draw_outline_thick(img)
+_finalize = partial(shade_and_outline, shade_map=_SHADE_MAP)
 
 
 def generate_idle_right() -> SpriteSheet:
@@ -237,24 +237,7 @@ def generate_walk_up() -> SpriteSheet:
     return SpriteSheet("player_walk_up", frames, frame_duration_ms=100)
 
 
-def _apply_flash(img, intensity: float = 0.7):
-    """Apply a white flash effect to a sprite for hit feedback."""
-    result = img.copy()
-    w, h = img.size
-    for y in range(h):
-        for x in range(w):
-            px = result.getpixel((x, y))
-            if px[3] > 0:
-                r = int(px[0] + (255 - px[0]) * intensity)
-                g = int(px[1] + (255 - px[1]) * intensity)
-                b = int(px[2] + (255 - px[2]) * intensity)
-                result.putpixel((x, y), (r, g, b, px[3]))
-    return result
-
-
-# ============================================================
-# RUN (8 frames, 80ms — faster walk with exaggerated movement)
-# ============================================================
+# RUN (8 frames, 80ms, faster walk with exaggerated movement)
 
 def generate_run_right() -> SpriteSheet:
     frames = []
@@ -318,9 +301,7 @@ def generate_run_up() -> SpriteSheet:
     return SpriteSheet("player_run_up", frames, frame_duration_ms=80)
 
 
-# ============================================================
-# ATTACK (6 frames, variable timing — 4 directions)
-# ============================================================
+# ATTACK (6 frames, variable timing, 4 directions)
 
 def _draw_sword_pixels(img, positions, blade_color, guard_color, handle_color):
     """Draw a multi-pixel sword at given positions.
@@ -342,7 +323,7 @@ def generate_attack_right() -> SpriteSheet:
     slash = (225, 225, 235)  # white slash trail
     frames = []
 
-    # Frame 0: wind-up — sword behind, arm back
+    # Frame 0: wind-up, sword behind, arm back
     f = _draw_player_right(arm_swing=-1)
     _draw_sword_pixels(f, [(11, 8), (12, 7), (13, 5), (13, 4), (14, 3)], blade, guard, handle)
     frames.append(_finalize(f))
@@ -352,7 +333,7 @@ def generate_attack_right() -> SpriteSheet:
     _draw_sword_pixels(f, [(11, 5), (12, 4), (13, 2), (14, 1), (15, 0)], blade, guard, handle)
     frames.append(_finalize(f))
 
-    # Frame 2: fast downward slash — sword diagonal with trail
+    # Frame 2: fast downward slash, sword diagonal with trail
     f = _draw_player_right()
     _draw_sword_pixels(f, [(12, 5), (13, 6), (14, 7), (15, 8)], blade, guard, handle)
     # Slash trail arc
@@ -360,7 +341,7 @@ def generate_attack_right() -> SpriteSheet:
         put_pixel(f, pos[0], pos[1], slash)
     frames.append(_finalize(f))
 
-    # Frame 3: impact — sword low, big slash arc
+    # Frame 3: impact, sword low, big slash arc
     f = _draw_player_right(arm_swing=1)
     _draw_sword_pixels(f, [(12, 8), (13, 9), (14, 10), (15, 11)], blade, guard, handle)
     # Wider slash trail
@@ -368,7 +349,7 @@ def generate_attack_right() -> SpriteSheet:
         put_pixel(f, pos[0], pos[1], slash)
     frames.append(_finalize(f))
 
-    # Frame 4: follow-through — sword past
+    # Frame 4: follow-through, sword past
     f = _draw_player_right(arm_swing=1)
     _draw_sword_pixels(f, [(12, 10), (13, 11), (14, 12)], blade, guard, handle)
     # Fading trail
@@ -376,7 +357,7 @@ def generate_attack_right() -> SpriteSheet:
         put_pixel(f, pos[0], pos[1], (*slash[:3], 128))
     frames.append(_finalize(f))
 
-    # Frame 5: recovery — sword at side
+    # Frame 5: recovery, sword at side
     f = _draw_player_right()
     _draw_sword_pixels(f, [(11, 7), (12, 8), (13, 9)], blade, guard, handle)
     frames.append(_finalize(f))
@@ -404,14 +385,14 @@ def generate_attack_down() -> SpriteSheet:
     put_pixel(f, 11, 1, blade)
     frames.append(_finalize(f))
 
-    # Frame 2: fast swing down — sword in front with trail
+    # Frame 2: fast swing down, sword in front with trail
     f = _draw_player_down()
     _draw_sword_pixels(f, [(8, 10), (8, 11), (8, 12), (8, 13), (8, 14)], blade, guard, handle)
     for pos in [(7, 4), (6, 6), (7, 8), (8, 9), (9, 8), (10, 6), (9, 4)]:
         put_pixel(f, pos[0], pos[1], slash)
     frames.append(_finalize(f))
 
-    # Frame 3: impact — sword low, wide slash
+    # Frame 3: impact, sword low, wide slash
     f = _draw_player_down()
     for x in range(4, 12):
         put_pixel(f, x, 14, blade)
@@ -439,7 +420,7 @@ def generate_attack_up() -> SpriteSheet:
     slash = (225, 225, 235)
     frames = []
 
-    # Frame 0: wind-up — sword low behind
+    # Frame 0: wind-up, sword low behind
     f = _draw_player_up()
     _draw_sword_pixels(f, [(8, 12), (8, 13), (8, 14)], blade, guard, handle)
     frames.append(_finalize(f))
@@ -458,7 +439,7 @@ def generate_attack_up() -> SpriteSheet:
         put_pixel(f, pos[0], pos[1], slash)
     frames.append(_finalize(f))
 
-    # Frame 3: wide arc — slash trails
+    # Frame 3: wide arc, slash trails
     f = _draw_player_up()
     for x in range(4, 12):
         put_pixel(f, x, 1, blade)
@@ -479,9 +460,7 @@ def generate_attack_up() -> SpriteSheet:
                        frame_durations_ms=[100, 65, 35, 50, 80, 100])
 
 
-# ============================================================
 # JUMP (4 frames, variable timing)
-# ============================================================
 
 def generate_jump_right() -> SpriteSheet:
     frames = []
@@ -521,15 +500,13 @@ def generate_jump_up() -> SpriteSheet:
                        frame_durations_ms=[100, 80, 80, 120])
 
 
-# ============================================================
-# HIT (3 frames, variable timing — flash + recoil)
-# ============================================================
+# HIT (3 frames, variable timing, flash + recoil)
 
 def generate_hit_right() -> SpriteSheet:
     frames = []
     # Frame 0: white flash
     base = _draw_player_right()
-    frames.append(_apply_flash(_finalize(base), 0.7))
+    frames.append(apply_flash(_finalize(base), 0.7))
     # Frame 1: recoil (shifted left)
     recoil = _draw_player_right(y_off=1)
     frames.append(_finalize(recoil))
@@ -543,7 +520,7 @@ def generate_hit_right() -> SpriteSheet:
 def generate_hit_down() -> SpriteSheet:
     frames = []
     base = _draw_player_down()
-    frames.append(_apply_flash(_finalize(base), 0.7))
+    frames.append(apply_flash(_finalize(base), 0.7))
     recoil = _draw_player_down(y_off=1)
     frames.append(_finalize(recoil))
     recover = _draw_player_down()
@@ -555,7 +532,7 @@ def generate_hit_down() -> SpriteSheet:
 def generate_hit_up() -> SpriteSheet:
     frames = []
     base = _draw_player_up()
-    frames.append(_apply_flash(_finalize(base), 0.7))
+    frames.append(apply_flash(_finalize(base), 0.7))
     recoil = _draw_player_up(y_off=1)
     frames.append(_finalize(recoil))
     recover = _draw_player_up()
@@ -564,15 +541,13 @@ def generate_hit_up() -> SpriteSheet:
                        frame_durations_ms=[60, 100, 80])
 
 
-# ============================================================
-# DEATH (6 frames, variable timing — stagger + collapse)
-# ============================================================
+# DEATH (6 frames, variable timing, stagger + collapse)
 
 def generate_death_right() -> SpriteSheet:
     frames = []
     # Frame 0: hit flash
     base = _draw_player_right()
-    frames.append(_apply_flash(_finalize(base), 0.5))
+    frames.append(apply_flash(_finalize(base), 0.5))
     # Frame 1: stagger back
     stagger = _draw_player_right(y_off=1)
     frames.append(_finalize(stagger))
@@ -582,7 +557,7 @@ def generate_death_right() -> SpriteSheet:
     # Frame 3: falling (more lower, tilted by shifting pixels)
     fall = _draw_player_right(y_off=3)
     frames.append(_finalize(fall))
-    # Frame 4: nearly flat — draw collapsed version
+    # Frame 4: nearly flat, draw collapsed version
     img = new_sprite()
     p = PLAYER
     # Horizontal body on ground
@@ -613,7 +588,7 @@ def generate_death_right() -> SpriteSheet:
 def generate_death_down() -> SpriteSheet:
     frames = []
     base = _draw_player_down()
-    frames.append(_apply_flash(_finalize(base), 0.5))
+    frames.append(apply_flash(_finalize(base), 0.5))
     frames.append(_finalize(_draw_player_down(y_off=1)))
     frames.append(_finalize(_draw_player_down(y_off=2)))
     frames.append(_finalize(_draw_player_down(y_off=3)))
@@ -643,7 +618,7 @@ def generate_death_down() -> SpriteSheet:
 def generate_death_up() -> SpriteSheet:
     frames = []
     base = _draw_player_up()
-    frames.append(_apply_flash(_finalize(base), 0.5))
+    frames.append(apply_flash(_finalize(base), 0.5))
     frames.append(_finalize(_draw_player_up(y_off=1)))
     frames.append(_finalize(_draw_player_up(y_off=2)))
     frames.append(_finalize(_draw_player_up(y_off=3)))
@@ -667,60 +642,22 @@ def generate_death_up() -> SpriteSheet:
                        frame_durations_ms=[80, 100, 120, 120, 150, 150])
 
 
-# ============================================================
 # GENERATE ALL
-# ============================================================
+
+_STATES = {
+    "idle": (generate_idle_down, generate_idle_up, generate_idle_right),
+    "walk": (generate_walk_down, generate_walk_up, generate_walk_right),
+    "run": (generate_run_down, generate_run_up, generate_run_right),
+    "attack": (generate_attack_down, generate_attack_up, generate_attack_right),
+    "jump": (generate_jump_down, generate_jump_up, generate_jump_right),
+    "hit": (generate_hit_down, generate_hit_up, generate_hit_right),
+    "death": (generate_death_down, generate_death_up, generate_death_right),
+}
+
 
 def generate_all() -> list:
-    """Generate all player sprites. Returns list of SpriteSheet/DirectionalSprite."""
-    idle_right = generate_idle_right()
-    idle_down = generate_idle_down()
-    idle_up = generate_idle_up()
-
-    walk_right = generate_walk_right()
-    walk_down = generate_walk_down()
-    walk_up = generate_walk_up()
-
-    run_right = generate_run_right()
-    run_down = generate_run_down()
-    run_up = generate_run_up()
-
-    attack_right = generate_attack_right()
-    attack_down = generate_attack_down()
-    attack_up = generate_attack_up()
-
-    jump_right = generate_jump_right()
-    jump_down = generate_jump_down()
-    jump_up = generate_jump_up()
-
-    hit_right = generate_hit_right()
-    hit_down = generate_hit_down()
-    hit_up = generate_hit_up()
-
-    death_right = generate_death_right()
-    death_down = generate_death_down()
-    death_up = generate_death_up()
-
-    idle_dir = DirectionalSprite(
-        name="player_idle", down=idle_down, up=idle_up, right=idle_right,
-    )
-    walk_dir = DirectionalSprite(
-        name="player_walk", down=walk_down, up=walk_up, right=walk_right,
-    )
-    run_dir = DirectionalSprite(
-        name="player_run", down=run_down, up=run_up, right=run_right,
-    )
-    attack_dir = DirectionalSprite(
-        name="player_attack", down=attack_down, up=attack_up, right=attack_right,
-    )
-    jump_dir = DirectionalSprite(
-        name="player_jump", down=jump_down, up=jump_up, right=jump_right,
-    )
-    hit_dir = DirectionalSprite(
-        name="player_hit", down=hit_down, up=hit_up, right=hit_right,
-    )
-    death_dir = DirectionalSprite(
-        name="player_death", down=death_down, up=death_up, right=death_right,
-    )
-
-    return [idle_dir, walk_dir, run_dir, attack_dir, jump_dir, hit_dir, death_dir]
+    """Generate all player sprites. Returns one DirectionalSprite per state."""
+    return [
+        DirectionalSprite(name=f"player_{state}", down=down(), up=up(), right=right())
+        for state, (down, up, right) in _STATES.items()
+    ]

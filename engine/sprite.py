@@ -2,9 +2,20 @@
 Sprite and animation dataclasses for managing frames, directions, and metadata.
 """
 
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+
 from PIL import Image
+
 from engine.drawing import create_spritesheet, mirror_horizontal
+
+SOLID_ALPHA = 128  # pixels fainter than this (shadows, glows) are not part of the hitbox
+
+
+def solid_bbox(img: Image.Image) -> tuple[int, int, int, int] | None:
+    """Bounding box of the solid pixels; falls back to every visible pixel when none are solid."""
+    solid = img.convert("RGBA").getchannel("A").point(lambda a: 255 if a >= SOLID_ALPHA else 0)
+    return solid.getbbox() or img.convert("RGBA").getbbox()
 
 
 @dataclass
@@ -43,6 +54,10 @@ class SpriteSheet:
             return 0.0
         return self.frame_count / (self.total_duration_ms / 1000.0)
 
+    def map_frames(self, fn: Callable[[Image.Image], Image.Image]) -> "SpriteSheet":
+        """Copy with `fn` applied to every frame. Timing, name and loop are kept."""
+        return replace(self, frames=[fn(f) for f in self.frames])
+
     def to_spritesheet(self, columns: int | None = None) -> Image.Image:
         return create_spritesheet(self.frames, columns)
 
@@ -51,7 +66,7 @@ class SpriteSheet:
         if not self.frames:
             return {"x": 0, "y": 0, "w": 0, "h": 0}
         frame = self.frames[0]
-        bbox = frame.getbbox()
+        bbox = solid_bbox(frame)
         if bbox is None:
             return {"x": 0, "y": 0, "w": frame.width, "h": frame.height}
         return {"x": bbox[0], "y": bbox[1], "w": bbox[2] - bbox[0], "h": bbox[3] - bbox[1]}
@@ -102,8 +117,20 @@ class DirectionalSprite:
                 frames=mirrored,
                 frame_duration_ms=self.right.frame_duration_ms,
                 loop=self.right.loop,
+                frame_durations_ms=self.right.frame_durations_ms,
             )
         return None
+
+    def with_explicit_left(self) -> "DirectionalSprite":
+        """Copy whose left sheet is stored, so later changes style it on its own."""
+        return replace(self, _left=self.left)
+
+    def map_frames(self, fn: Callable[[Image.Image], Image.Image]) -> "DirectionalSprite":
+        """Copy with `fn` applied to every frame of every direction (an explicit left too)."""
+        def sheet(s: SpriteSheet | None) -> SpriteSheet | None:
+            return None if s is None else s.map_frames(fn)
+        return replace(self, down=sheet(self.down), up=sheet(self.up),
+                       right=sheet(self.right), _left=sheet(self._left))
 
     def all_sheets(self) -> list[SpriteSheet]:
         sheets = []
@@ -136,8 +163,12 @@ class StaticSprite:
     image: Image.Image
     category: str = ""
 
+    def map_frames(self, fn: Callable[[Image.Image], Image.Image]) -> "StaticSprite":
+        """Copy with `fn` applied to the image."""
+        return replace(self, image=fn(self.image))
+
     def hitbox(self) -> dict:
-        bbox = self.image.getbbox()
+        bbox = solid_bbox(self.image)
         if bbox is None:
             return {"x": 0, "y": 0, "w": self.image.width, "h": self.image.height}
         return {"x": bbox[0], "y": bbox[1], "w": bbox[2] - bbox[0], "h": bbox[3] - bbox[1]}
@@ -150,3 +181,6 @@ class StaticSprite:
             "hitbox": self.hitbox(),
             "category": self.category,
         }
+
+
+Asset = SpriteSheet | DirectionalSprite | StaticSprite

@@ -5,9 +5,32 @@ Packs all sprites into a single atlas image with a JSON coordinate map.
 
 import json
 import os
+
 from PIL import Image
+
 from engine.palette import TRANSPARENT
 from engine.scaling import scale_nearest
+
+
+def _next_pow2(v: int) -> int:
+    """Round up to a power of 2 (common for GPU textures)."""
+    v -= 1
+    for shift in (1, 2, 4, 8, 16):
+        v |= v >> shift
+    return v + 1
+
+
+def _place(shelves: list, name: str, img: Image.Image, max_width: int, padding: int) -> dict:
+    """Put one sprite on the first shelf with room, or open a new shelf. Returns its rect."""
+    w, h = img.size
+    for shelf_y, shelf_h, items in shelves:
+        next_x = sum(item[2].width + padding for item in items)
+        if h <= shelf_h and next_x + w <= max_width:
+            items.append((next_x, name, img))
+            return {"x": next_x, "y": shelf_y, "w": w, "h": h}
+    shelf_y = sum(s[1] + padding for s in shelves)
+    shelves.append((shelf_y, h, [(0, name, img)]))
+    return {"x": 0, "y": shelf_y, "w": w, "h": h}
 
 
 def pack_atlas(sprites: list[tuple[str, Image.Image]], max_width: int = 512,
@@ -25,61 +48,17 @@ def pack_atlas(sprites: list[tuple[str, Image.Image]], max_width: int = 512,
     if not sprites:
         return Image.new("RGBA", (1, 1), TRANSPARENT), {}
 
-    # Sort by height descending for better packing
-    sorted_sprites = sorted(sprites, key=lambda s: s[1].height, reverse=True)
-
-    # Shelf packing
-    shelves = []  # list of (y_start, height, items: list of (x, name, img))
+    shelves: list = []
     coord_map = {}
+    for name, img in sorted(sprites, key=lambda s: s[1].height, reverse=True):
+        coord_map[name] = _place(shelves, name, img, max_width, padding)
 
-    for name, img in sorted_sprites:
-        w, h = img.size
-        placed = False
-
-        for shelf in shelves:
-            shelf_y, shelf_h, items = shelf
-            # Check if sprite fits in this shelf
-            if h <= shelf_h:
-                # Calculate next x position
-                next_x = sum(item[2].width + padding for item in items)
-                if next_x + w <= max_width:
-                    items.append((next_x, name, img))
-                    coord_map[name] = {"x": next_x, "y": shelf_y, "w": w, "h": h}
-                    placed = True
-                    break
-
-        if not placed:
-            # Start new shelf
-            shelf_y = sum(s[1] + padding for s in shelves)
-            shelves.append((shelf_y, h, [(0, name, img)]))
-            coord_map[name] = {"x": 0, "y": shelf_y, "w": w, "h": h}
-
-    # Calculate atlas dimensions
-    atlas_w = max(
-        sum(item[2].width + padding for item in shelf[2]) - padding
-        for shelf in shelves
-    ) if shelves else 1
-    atlas_h = sum(s[1] + padding for s in shelves) - padding if shelves else 1
-
-    # Round up to power of 2 (common for GPU textures)
-    def next_pow2(v):
-        v -= 1
-        v |= v >> 1
-        v |= v >> 2
-        v |= v >> 4
-        v |= v >> 8
-        v |= v >> 16
-        return v + 1
-
-    atlas_w = next_pow2(atlas_w)
-    atlas_h = next_pow2(atlas_h)
-
-    # Create atlas image
-    atlas = Image.new("RGBA", (atlas_w, atlas_h), TRANSPARENT)
-    for shelf_y, shelf_h, items in shelves:
-        for x, name, img in items:
+    atlas_w = max(sum(i[2].width + padding for i in shelf[2]) - padding for shelf in shelves)
+    atlas_h = sum(s[1] + padding for s in shelves) - padding
+    atlas = Image.new("RGBA", (_next_pow2(atlas_w), _next_pow2(atlas_h)), TRANSPARENT)
+    for shelf_y, _, items in shelves:
+        for x, _, img in items:
             atlas.paste(img, (x, shelf_y))
-
     return atlas, coord_map
 
 

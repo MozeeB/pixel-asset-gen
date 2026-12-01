@@ -1,0 +1,7 @@
+[run]
+source = engine,pipeline,sprites
+
+[report]
+fail_under = 85
+show_missing = True
+skip_covered = True

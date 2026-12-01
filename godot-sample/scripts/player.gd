@@ -1,5 +1,9 @@
 extends CharacterBody2D
 
+const FramesLoader := preload("res://scripts/frames_loader.gd")
+const PLAYER_DIR := "res://assets/characters/player/"
+const PLAYER_STATES := ["idle", "walk", "run", "attack", "jump", "hit", "death"]
+const PLAYER_DIRECTIONS := ["down", "up", "right", "left"]
 const SPEED := 120.0
 const RUN_SPEED := 200.0
 const ATTACK_DURATION := 0.53
@@ -10,13 +14,13 @@ var attack_timer := 0.0
 var current_weapon_idx := 0
 
 var weapons := [
-	{"name": "sword", "slash_file": "weapon_sword_slash", "frames": 6, "fps": 12.0},
-	{"name": "axe", "slash_file": "weapon_axe_chop", "frames": 6, "fps": 12.0},
-	{"name": "mace", "slash_file": "weapon_mace_swing", "frames": 6, "fps": 12.0},
-	{"name": "spear", "slash_file": "weapon_spear_thrust", "frames": 6, "fps": 12.0},
-	{"name": "dagger", "slash_file": "weapon_dagger_stab", "frames": 6, "fps": 15.0},
-	{"name": "fire_sword", "slash_file": "weapon_fire_sword", "frames": 8, "fps": 10.0},
-	{"name": "bow", "slash_file": "weapon_bow_shoot", "frames": 6, "fps": 10.0},
+	{"name": "sword", "slash_file": "weapon_sword_slash"},
+	{"name": "axe", "slash_file": "weapon_axe_chop"},
+	{"name": "mace", "slash_file": "weapon_mace_swing"},
+	{"name": "spear", "slash_file": "weapon_spear_thrust"},
+	{"name": "dagger", "slash_file": "weapon_dagger_stab"},
+	{"name": "fire_sword", "slash_file": "weapon_fire_sword"},
+	{"name": "bow", "slash_file": "weapon_bow_shoot"},
 ]
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -108,75 +112,21 @@ func _equip_weapon(idx: int) -> void:
 
 
 func _setup_weapon_animations() -> void:
-	var frames := SpriteFrames.new()
-	if frames.has_animation("default"):
-		frames.remove_animation("default")
-
+	var frames := FramesLoader.new_frames()
 	for weapon: Dictionary in weapons:
 		var anim_name: String = weapon["slash_file"]
-		var tex_path: String = "res://assets/weapons/" + anim_name + ".png"
-
-		if not ResourceLoader.exists(tex_path):
-			continue
-
-		frames.add_animation(anim_name)
-		frames.set_animation_speed(anim_name, weapon["fps"])
-		frames.set_animation_loop(anim_name, false)
-
-		var sheet: Texture2D = load(tex_path)
-		var frame_count: int = weapon["frames"]
-		for i in frame_count:
-			var atlas := AtlasTexture.new()
-			atlas.atlas = sheet
-			atlas.region = Rect2(i * 16, 0, 16, 16)
-			frames.add_frame(anim_name, atlas)
-
+		FramesLoader.add_animation(frames, "res://assets/weapons/" + anim_name + ".tres", anim_name)
 	weapon_sprite.sprite_frames = frames
 	weapon_sprite.visible = false
 
 
 func _setup_animations() -> void:
-	var frames := SpriteFrames.new()
-
-	if frames.has_animation("default"):
-		frames.remove_animation("default")
-
-	var anims := {
-		"idle": {"frames": 8, "fps": 6.7, "loop": true},
-		"walk": {"frames": 8, "fps": 10.0, "loop": true},
-		"run": {"frames": 8, "fps": 12.5, "loop": true},
-		"attack": {"frames": 6, "fps": 11.3, "loop": false},
-		"jump": {"frames": 4, "fps": 10.5, "loop": false},
-		"hit": {"frames": 3, "fps": 12.5, "loop": false},
-		"death": {"frames": 6, "fps": 8.0, "loop": false},
-	}
-
-	var dirs := ["down", "up", "right", "left"]
-
-	for anim_name: String in anims:
-		var info: Dictionary = anims[anim_name]
-		for dir: String in dirs:
-			var full_name: String = anim_name + "_" + dir
-			var suffix: String = "_right_left" if dir == "left" else ("_" + dir)
-			var tex_path: String = "res://assets/characters/player/player_" + anim_name + suffix + ".png"
-
-			if not ResourceLoader.exists(tex_path):
-				continue
-
-			frames.add_animation(full_name)
-			frames.set_animation_speed(full_name, info["fps"])
-			frames.set_animation_loop(full_name, info["loop"])
-
-			var sheet: Texture2D = load(tex_path)
-			var frame_w := 16
-			var frame_count: int = info["frames"]
-
-			for i in frame_count:
-				var atlas := AtlasTexture.new()
-				atlas.atlas = sheet
-				atlas.region = Rect2(i * frame_w, 0, frame_w, 16)
-				frames.add_frame(full_name, atlas)
-
+	var frames := FramesLoader.new_frames()
+	for state: String in PLAYER_STATES:
+		for dir: String in PLAYER_DIRECTIONS:
+			var suffix: String = "right_left" if dir == "left" else dir
+			var path := "%splayer_%s_%s.tres" % [PLAYER_DIR, state, suffix]
+			FramesLoader.add_animation(frames, path, "%s_%s" % [state, dir])
 	sprite.sprite_frames = frames
 	sprite.flip_h = false
 
